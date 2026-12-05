@@ -86,7 +86,7 @@ Apart from the dashboard's Activity icons (remote logos, loaded lazily with no r
 
 The Chromium manifest also scopes `externally_connectable.ids` to Discord-RPC-Extension's own id (see Compatibility). That's Chrome only. Firefox has never implemented the key, so the real cross-browser check is in code.
 
-The userscript requests only `GM_registerMenuCommand` (its "Parousia Desktop status" command). It runs in the manager's isolated world (`@inject-into content`, `@sandbox DOM`), so the page can't patch the WebSocket it uses. Greasemonkey 4 has no menu commands, so it isn't supported.
+The userscript requests only `GM_registerMenuCommand` (its "Parousia Desktop status" command, and one to turn the page's Activity off or on), and `GM_getValue` and `GM_setValue`, which keep the list of Activities turned off (`src/userscript/switches.ts`: read as bounded data, every site and tab shares it). It runs in the manager's isolated world (`@inject-into content`, `@sandbox DOM`), so the page can't patch the WebSocket it uses. Greasemonkey 4 has no menu commands, so it isn't supported.
 
 ## Communication
 
@@ -196,7 +196,7 @@ The popup and dashboard are in English, Amharic, Arabic, Catalan, Dutch, Estonia
 
 ## Popup
 
-`src/popup/` is the toolbar popup, shown through the `action` key in each extension manifest. It shows the Activity the background script is sharing. The background pushes that over the popup's port with every change, so the popup shows exactly what reaches Desktop (a PreMiD Activity's report included) after Privacy settings. Its footer shows the Desktop connection and, when something's wrong, what to do about it: start Desktop, allow this build with the exact origin, or update a mismatched version. The userscript has no popup, since it has no browser action to attach one to. Its manager's menu has the status command instead.
+`src/popup/` is the toolbar popup, shown through the `action` key in each extension manifest. It shows the Activity the background script is sharing. The background pushes that over the popup's port with every change, so the popup shows exactly what reaches Desktop (a PreMiD Activity's report included) after Privacy settings. Its footer shows the Desktop connection and, when something's wrong, what to do about it: start Desktop, allow this build with the exact origin, or update a mismatched version. The userscript has no popup, since it has no browser action to attach one to. Its manager's menu has the status command and the page's Activity switch instead.
 
 When the Default Activity is what's shared, the popup still shows the tab's site Activity below it, if the site has one. It's offered when it's off or can't run here, and noted when it's on with nothing to share yet. The decision is in `src/shared/site-offer.ts`, and `src/popup/popup.ts` renders it.
 

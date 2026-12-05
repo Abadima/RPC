@@ -112,7 +112,7 @@ Not guaranteed:
 - A PreMiD script already running keeps the timers, listeners, and requests it started itself until the tab reloads; one being injected as it's turned off runs its top level once.
 - After an update or reload, orphaned content scripts run on in open tabs, unable to reach the extension.
 - Unreadable switches mean defaults, as on a new install.
-- The userscript has no switches: every built-in Activity runs on address and title only, with no page data.
+- The userscript has no settings: every built-in Activity runs on address and title only, with no page data. Its only switch turns an Activity off for every site, kept by the manager and read as bounded data.
 - After in-tab navigation to a page it doesn't match, an Activity's script runs on until reload; its reports are ignored.
 
 ### Data leaving the browser
