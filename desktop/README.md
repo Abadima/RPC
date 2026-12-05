@@ -22,7 +22,7 @@ On Windows, `cargo test` runs against the real thing: named pipes (the control p
 Release builds come from the `Release` workflow, which runs when a `vX.Y.Z` tag is pushed to `main`. They're standalone, stripped, and size-optimized (`opt-level = "z"`, LTO), at about 1 MB.
 
 - **Linux:** x86_64 and aarch64, built for `*-unknown-linux-musl`
-- **Windows:** x86_64 and aarch64, built with MSVC, with no console window
+- **Windows:** x86_64 and aarch64, built with MSVC, with no console window. The C runtime comes from Windows, and `build.rs` adds version information, a manifest, and the icon. Not code-signed yet.
 - **macOS:** not available yet
 
 Only one Desktop runs per user. A second launch says so and exits. Port `57179` must be free. If something else holds it, Desktop says so and exits.

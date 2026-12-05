@@ -18,6 +18,7 @@ This release carries the browser extension and userscript **1.3.0** and Parousia
 - **Safer Activity Builds:** Activities are built only from reviewed, pinned revisions of their sources, and an Activity's build can't read files outside its own folder. PreMiD Activities whose URL patterns could stall on a crafted address are refused; none of today's are affected.
 - **Tighter Page Access:** A PreMiD Activity's requests for page data can't be used to run text as code in the page, and a page script that floods the extension with messages has the excess dropped.
 - **Sturdier Desktop (Desktop 1.0.3):** Desktop keeps serving if the system refuses to start a thread for one connection, and text a page chooses (such as an Activity's name) can no longer break lines or slip invisible direction marks into Desktop's terminal output, tray, and notifications.
+- **Windows Exe Metadata (Desktop 1.0.3):** The Windows exe now carries its name, version, company, and icon. Several antivirus scanners flagged 1.0.2, which had none.
 - **Dashboard Fixes:** The elapsed-time clock stops when you leave a dashboard page, the Activities page draws at its final size straight away, and the filter count uses your language's number format.
 
 ### ⚡ Performance

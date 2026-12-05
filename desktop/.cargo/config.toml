@@ -1,6 +1,7 @@
 # Statically link the C runtime so a Windows exe needs no Visual C++
 # Redistributable. Scoped to the Windows targets: Linux release builds get
-# the same result from musl, which links statically by default.
+# the same result from musl, which links statically by default. build.rs
+# takes the Universal C Runtime from Windows.
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]
 
