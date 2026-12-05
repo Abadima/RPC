@@ -27,7 +27,7 @@ pub use windows::pipe;
 #[cfg(windows)]
 pub use windows::{
     VERIFIES_PEERS, alert, attach_parent_console, control, discord, fs, listener_owner,
-    loopback_owner, run_tray,
+    loopback_owner, run_tray, unregister_startup,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

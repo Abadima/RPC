@@ -19,6 +19,7 @@ use crate::app::hub::Hub;
 use super::TrayExit;
 
 pub use peer::loopback_owner;
+pub use startup::unregister as unregister_startup;
 pub use sys::{alert, attach_parent_console};
 
 pub const VERIFIES_PEERS: bool = true;

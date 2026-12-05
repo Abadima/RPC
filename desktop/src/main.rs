@@ -40,6 +40,11 @@ Commands (talk to the running Desktop):
   --debug                       Start with debug logging on
   --json                        Print command results as JSON";
 
+#[cfg(windows)]
+const WINDOWS_USAGE: &str = "\n  --uninstall-autostart         Remove Desktop's Start at login entry, whichever copy added it";
+#[cfg(not(windows))]
+const WINDOWS_USAGE: &str = "";
+
 fn main() -> ExitCode {
     // Commands typed into a terminal print there; a plain launch stays windowless.
     if std::env::args_os().len() > 1 {
@@ -83,19 +88,31 @@ fn main() -> ExitCode {
             },
             json,
         ),
+        #[cfg(windows)]
+        ["--uninstall-autostart"] => uninstall_autostart(),
         ["--version" | "-V"] => {
             println!("Parousia-Desktop {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
         ["--help" | "-h" | "help"] => {
-            println!("{USAGE}");
+            println!("{USAGE}{WINDOWS_USAGE}");
             ExitCode::SUCCESS
         }
         _ => {
-            eprintln!("{USAGE}");
+            eprintln!("{USAGE}{WINDOWS_USAGE}");
             ExitCode::from(2)
         }
     }
+}
+
+#[cfg(windows)]
+fn uninstall_autostart() -> ExitCode {
+    match platform::unregister_startup() {
+        Ok(true) => println!("Removed the Start at login entry."),
+        Ok(false) => println!("There was no Start at login entry."),
+        Err(err) => return fail(format!("couldn't remove the Start at login entry: {err}")),
+    }
+    ExitCode::SUCCESS
 }
 
 fn fail(message: impl std::fmt::Display) -> ExitCode {

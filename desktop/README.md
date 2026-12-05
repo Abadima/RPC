@@ -108,7 +108,7 @@ The command socket is `$XDG_RUNTIME_DIR/parousia/desktop.sock` on Linux, or in t
 The tray is optional.
 
 - **Linux:** StatusNotifierItem
-- **Windows:** notification-area icon. Settings > **Start at login** adds an entry under your own `Run` key, the one Task Manager's Startup tab lists. Windows then starts Desktop with the tray, and nothing else is installed.
+- **Windows:** notification-area icon. Settings > **Start at login** adds an entry under your own `Run` key, the one Task Manager's Startup tab lists. Windows then starts Desktop with the tray, and nothing else is installed. Unticking removes the entry even if it points to an older location, and `Parousia-Desktop --uninstall-autostart` does the same from a terminal (run it before deleting Desktop). Whether Windows lets the entry run is its own switch in Settings > Apps > Startup, which Desktop neither reads nor changes.
 - **macOS:** not available yet
 
 The tray shows status, Discord presence, connected browsers, diagnostics, settings, and notifications, and it has a quit control.

@@ -27,7 +27,7 @@ use crate::app::hub::{Hub, HubEvent};
 use crate::platform::TrayExit as Exit;
 use crate::platform::tray_menu::{self as menu, Action};
 
-use super::startup;
+use super::startup::{self, Registration};
 use super::sys::wide;
 
 /// Generated from `assets/brand/parousia-rounded.webp` with
@@ -273,13 +273,18 @@ unsafe fn show_menu(window: HWND) {
     let Some(hub) = HUB.get() else { return };
     let status = hub.status();
     let mut tree = menu::build(&status);
-    // The one setting that's Windows' own, read from the registry as the menu opens.
+    let registration = startup::registration();
+    let label = if registration == Registration::Elsewhere {
+        "Start at login (another location)"
+    } else {
+        "Start at login"
+    };
     menu::add_setting(
         &mut tree,
         menu::check_item(
             menu::TOGGLE_STARTUP,
-            "Start at login",
-            startup::is_enabled(),
+            label,
+            registration != Registration::None,
         ),
     );
     // SAFETY: the menu is built, shown, and destroyed on this thread.
@@ -303,7 +308,11 @@ unsafe fn show_menu(window: HWND) {
         chosen
     };
     if chosen == menu::TOGGLE_STARTUP {
-        if let Err(err) = startup::set_enabled(!startup::is_enabled()) {
+        let changed = match startup::registration() {
+            Registration::None => startup::register(),
+            _ => startup::unregister().map(|_| ()),
+        };
+        if let Err(err) = changed {
             notify("Couldn't change start at login", &err.to_string());
         }
         return;
