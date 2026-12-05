@@ -25,6 +25,10 @@ This release carries the browser extension and userscript **1.3.0** and Parousia
 - **Lighter Extension:** A smaller download and background, less work on image-heavy pages, fewer repeated reads of Activity data in the dashboard, and less work when many tab events arrive at once.
 - **Lighter Desktop (Desktop 1.0.3):** On Linux, Desktop checks which user a connection belongs to much faster, and the download is smaller. The tray on Linux and Windows no longer updates for every new song or video within the same Activity, and Desktop does less work for each update it sends to Discord.
 
+### ⚠️ Changes
+
+- **Show Media Presence Is On by Default:** New installs, and anyone who never changed a setting, now keep music or video showing across tabs. Anyone who changed a setting keeps their saved value.
+
 ## [V1.2.0](https://github.com/Abadima/RPC/releases/tag/v1.2.0) - RELEASED
 
 This release carries the browser extension and userscript **1.2.0** and Parousia Desktop **1.0.2**.
@@ -33,7 +37,7 @@ This release carries the browser extension and userscript **1.2.0** and Parousia
 
 - **Activity Versions:** Every Activity's page in the dashboard shows its version.
 - **Site Activity Beside the Default Activity:** While the Default Activity is shared, the popup still shows the tab's own Activity when its site has one, so you can turn it on there or see why it can't run.
-- **Show Media Presence:** A new switch in `Settings > Privacy`, on by default. With it on, music or video you were playing stays on your profile when you move to a site without an Activity, until the sound stops, its tab closes, or its Activity is turned off. An Activity on the current tab comes first; with several players, the one you looked at last is shown; private windows follow their own setting.
+- **Show Media Presence:** A new switch in `Settings > Privacy`, off by default. With it on, music or video you were playing stays on your profile when you move to a site without an Activity, until the sound stops, its tab closes, or its Activity is turned off. An Activity on the current tab comes first; with several players, the one you looked at last is shown; private windows follow their own setting.
 - **Plainer Wording:** Shorter, more direct text across the popup, dashboard, settings, every translation, and Desktop's messages, with consistent terms: "Activity" for a site's integration, "presence" for what Discord shows.
 
 ### 🛡️ Stability & Privacy

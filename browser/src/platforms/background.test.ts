@@ -1074,8 +1074,17 @@ describe("Show media presence", () => {
     return { chromeMock, link, detected, ids, shown };
   }
 
-  test("is off by default: music stops showing once another site is shared", async () => {
+  test("is on by default: with nothing stored, music keeps showing on a site without an Activity", async () => {
     const { chromeMock, shown } = await open(song("Song A"), {});
+    chromeMock.activate(2, NOWHERE, 1);
+    await tick();
+    expect(shown()).toMatchObject({ id: "tunes", details: "Song A" });
+  });
+
+  test("off, music stops showing once another site is shared", async () => {
+    const { chromeMock, shown } = await open(song("Song A"), {
+      preferences: { showMediaPresence: false },
+    });
     expect(shown()?.id).toBe("tunes");
     chromeMock.activate(2, NOWHERE, 1);
     await tick();
@@ -1293,11 +1302,16 @@ describe("Show media presence", () => {
     });
 
     test("with the setting off, none of it is brought back, and what was written down is forgotten", async () => {
-      const { chromeMock, shown } = await open(song("Song A"), {}, 0, {
-        session: { mediaTabs: [1] },
-        others: { 2: NOWHERE },
-        active: 2,
-      });
+      const { chromeMock, shown } = await open(
+        song("Song A"),
+        { preferences: { showMediaPresence: false } },
+        0,
+        {
+          session: { mediaTabs: [1] },
+          others: { 2: NOWHERE },
+          active: 2,
+        },
+      );
       expect(shown()).toBeNull();
       await tick();
       expect(chromeMock.session()).toEqual({ mediaTabs: [] });
@@ -1471,9 +1485,9 @@ describe("Show media presence", () => {
       expect(shown()).toBeNull();
     });
 
-    test("without the setting, leaving the browser clears it as it always did", async () => {
+    test("with the setting off, leaving the browser clears it as it always did", async () => {
       const { chromeMock, shown } = await open(song("Song A"), {
-        preferences: { idleTimeoutMinutes: 0 },
+        preferences: { showMediaPresence: false, idleTimeoutMinutes: 0 },
       });
       chromeMock.activate(2, NOWHERE, 1);
       await tick();
@@ -1617,8 +1631,8 @@ describe("Show media presence: a tab that is not shown", () => {
     ]);
   });
 
-  test("without the setting a tab is never told to read in the background", async () => {
-    const { chromeMock, port } = await open({});
+  test("with the setting off a tab is never told to read in the background", async () => {
+    const { chromeMock, port } = await open({ preferences: { showMediaPresence: false } });
     chromeMock.activate(2, NOWHERE, 1);
     await tick();
     expect(backgroundMessages(port).filter((message) => message.on)).toEqual([]);
