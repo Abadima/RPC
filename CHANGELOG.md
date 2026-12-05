@@ -2,33 +2,35 @@
 
 ## V1.3.0 - IN DEVELOPMENT
 
-This release carries the browser extension and userscript **1.3.0** and Parousia Desktop **1.0.3**.
+This release includes the browser extension and userscript **1.3.0**, alongside Parousia Desktop **1.3.0**.
 
 ### ✨ New Features
 
-- **More Languages:** The popup and dashboard are now available in 24 languages: **Amharic**, **Arabic**, **Catalan**, **Dutch**, **Estonian**, **Greek**, **Korean**, **Latvian**, **Lithuanian**, **Persian**, **Polish**, **Slovenian**, **Swahili**, and **Turkish**, plus **Spanish** (Spain and Latin America) and **Portuguese** (Brazil and Portugal), alongside German, French, Japanese, Romanian, Russian, Swedish, and Simplified Chinese. Every language is complete and has been revised for accuracy and consistency. The Polish translation is by [t07bon](https://github.com/t07bon). **Automatic** follows your browser's language and region: a Brazilian browser gets Brazilian Portuguese, and a Latin American one gets Latin American Spanish. Activity descriptions PreMiD has translated show in your language too.
-- **Store Listing Text in 25 Languages:** The summary and description for the Chrome Web Store and Firefox Add-ons are written for every language the extension has, in `browser/store/`, with the steps to enter them in each dashboard. The Chromium package now carries the translated summary (5.5 KB), which the Web Store needs before it offers a language for the listing. The listings themselves change only when they are entered in the dashboards.
-- **Right-to-Left Layout (Known Limitation):** Arabic and Persian are translated, but the layout isn't mirrored for right-to-left reading yet.
+- **More Languages:** The popup and dashboard now come in 24 languages, including Spanish (Spain, Latin America) and Portuguese (Brazil, Portugal). **Automatic** follows your browser's language and region. Thanks to t07bon (Polish), lakapsiz (Turkish), and LinnVendues (Russian) for their translations; see [CONTRIBUTORS.md](https://github.com/Abadima/RPC/blob/main/CONTRIBUTORS.md).
+- **Translated Store Listings:** Chrome Web Store and Firefox Add-ons text is written for 25 languages, in `browser/store/`.
+- **Right-to-Left Layout:** Arabic and Persian now read right to left, with the sidebar, arrows, and switches mirrored.
+- **App Menu and Start at Login on Linux (Desktop 1.3.0):** `Parousia-Desktop --install` adds Desktop to your app menu with its icon, and the tray's Start at login starts it with your session. `--uninstall` removes both. Notifications then carry the icon, and the "Unrecognized extension blocked" one has an Allow button.
 
 ### 🛡️ Stability & Privacy
 
-- **Your Settings Load First:** When the extension started, it could share a presence once with the default settings before yours had loaded, including media details or page data you had turned off. It now reads your settings before anything is shared.
-- **Presence Stays Up on Busy Pages:** A page that changes constantly (a ticking title, for example) could make Desktop close the connection and drop your presence for about 10 seconds at a time. The extension now paces its updates to stay within Desktop's limits.
-- **The Userscript Follows Page Titles:** On sites whose Activity reads the tab title, such as GAM.ONL and Fluxer, the userscript now picks up the title once the page has loaded and follows it as it changes.
-- **Safer Activity Builds:** Activities are built only from reviewed, pinned revisions of their sources, and an Activity's build can't read files outside its own folder. PreMiD Activities whose URL patterns could stall on a crafted address are refused; none of today's are affected.
-- **Tighter Page Access:** A PreMiD Activity's requests for page data can't be used to run text as code in the page, and a page script that floods the extension with messages has the excess dropped.
-- **Sturdier Desktop (Desktop 1.0.3):** Desktop keeps serving if the system refuses to start a thread for one connection, and text a page chooses (such as an Activity's name) can no longer break lines or slip invisible direction marks into Desktop's terminal output, tray, and notifications.
-- **Windows Exe Metadata (Desktop 1.0.3):** The Windows exe now carries its name, version, company, and icon. Several antivirus scanners flagged 1.0.2, which had none.
-- **Dashboard Fixes:** The elapsed-time clock stops when you leave a dashboard page, the Activities page draws at its final size straight away, and the filter count uses your language's number format.
+- **Settings Load First:** The extension no longer shares a presence with default settings before yours have loaded, which could expose media details or page data you had turned off.
+- **Steadier Presence:** Pages that change constantly (a ticking title, for example) no longer make Desktop drop the connection for about 10 seconds. Updates are now paced to Desktop's limits.
+- **Userscript Page Titles:** Activities that read the tab title (GAM.ONL, Fluxer) now follow it as it changes.
+- **Safer Activities:** Builds use only reviewed, pinned sources and can't read outside their own folder. PreMiD Activities with URL patterns that could stall on a crafted address are refused (none today). Page data requests can't run text as code in the page, and a page flooding the extension with messages has the excess dropped.
+- **Sturdier Desktop (1.3.0):** Desktop keeps serving if the system refuses a thread for one connection. Text chosen by a page can no longer inject line breaks or invisible direction marks into terminal output, the tray, or notifications.
+- **Windows Exe Metadata (1.3.0):** The exe now carries a name, version, company, and icon, improving how Windows and security tools identify it.
+- **Linux Package Note (1.3.0):** The binary now names Desktop and its version in a `.note.package`, which `readelf -n` and crash reports show.
+- **Start at Login Cleanup (1.3.0, Windows):** Unticking it now removes the entry even if it points to an older location, and `Parousia-Desktop --uninstall-autostart` removes it from a terminal.
+- **Dashboard Fixes:** The elapsed-time clock stops when you leave a page, the Activities page draws at its final size, and the filter count uses your language's number format.
 
 ### ⚡ Performance
 
-- **Lighter Extension:** A smaller download and background, less work on image-heavy pages, fewer repeated reads of Activity data in the dashboard, and less work when many tab events arrive at once.
-- **Lighter Desktop (Desktop 1.0.3):** On Linux, Desktop checks which user a connection belongs to much faster, and the download is smaller. The tray on Linux and Windows no longer updates for every new song or video within the same Activity, and Desktop does less work for each update it sends to Discord.
+- **Lighter Extension:** Smaller download, less work on image-heavy pages, fewer repeated Activity data reads in the dashboard, and cheaper handling of bursts of tab events.
+- **Lighter Desktop (1.3.0):** Smaller download, a much faster connection owner check on Linux, and fewer tray updates (none for a new song or video within the same Activity). Each Discord update also costs less.
 
 ### ⚠️ Changes
 
-- **Show Media Presence Is On by Default:** New installs, and anyone who never changed a setting, now keep music or video showing across tabs. Anyone who changed a setting keeps their saved value.
+- **Show Media Presence Is On by Default:** New installs and anyone who never changed a setting now keep music or video showing across tabs. Saved preferences are kept.
 
 ## [V1.2.0](https://github.com/Abadima/RPC/releases/tag/v1.2.0) - RELEASED
 
