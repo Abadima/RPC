@@ -93,9 +93,12 @@ jobs:
           - arch: x86_64
             runner: ubuntu-latest
             target: x86_64-unknown-linux-musl
+            build: cargo small
           - arch: aarch64
             runner: ubuntu-24.04-arm
             target: aarch64-unknown-linux-musl
+            # The rebuilt standard library leaves musl's 128-bit float helpers unresolved on ARM64.
+            build: cargo build --release --locked
     env:
       ASSET: parousia-desktop-linux-${{ matrix.arch }}
       VERSION: ${{ needs.check.outputs.desktop }}
@@ -113,9 +116,9 @@ jobs:
         run: cargo test --locked --target ${{ matrix.target }}
         working-directory: desktop
 
-      # `cargo small` is in desktop/.cargo/config.toml; it rebuilds the standard library.
+      # `cargo small` is in desktop/.cargo/config.toml.
       - name: Build
-        run: cargo small --target ${{ matrix.target }}
+        run: ${{ matrix.build }} --target ${{ matrix.target }}
         working-directory: desktop
         env:
           RUSTC_BOOTSTRAP: "1"
