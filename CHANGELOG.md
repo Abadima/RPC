@@ -1,6 +1,6 @@
 # VERSION 1
 
-## V1.3.0 - IN DEVELOPMENT
+## [V1.3.0](https://github.com/Abadima/RPC/releases/tag/v1.3.0) - RELEASED
 
 This release includes the browser extension and userscript **1.3.0**, alongside Parousia Desktop **1.3.0**.
 
