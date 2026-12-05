@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Parousia Desktop
+Comment=Shows what you're doing in the browser on Discord
+Exec=Parousia-Desktop
+Icon=dev.abadima.Parousia
+Terminal=false
+Categories=Network;
