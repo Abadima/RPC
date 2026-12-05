@@ -25,7 +25,7 @@ html {
   gap: 2.1538rem;
   height: 100vh;
   padding: 1.6923rem 1.2308rem;
-  border-right: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
   background: var(--surface);
 }
 
@@ -299,7 +299,7 @@ html {
 .filter-menu {
   position: absolute;
   top: calc(100% + 0.3846rem);
-  right: 0;
+  inset-inline-end: 0;
   z-index: 2;
   display: flex;
   flex-direction: column;
@@ -335,7 +335,7 @@ html {
 }
 .filter-menu .link-button {
   align-self: flex-start;
-  padding-left: 0;
+  padding-inline-start: 0;
 }
 
 /* "Enable or disable all": quiet until asked for, then a two-step confirmation */
@@ -394,7 +394,8 @@ html {
   align-items: center;
   gap: 0.9231rem;
   height: 100%;
-  padding: 0.7692rem 0.9231rem 0.7692rem 0.7692rem;
+  padding-block: 0.7692rem;
+  padding-inline: 0.7692rem 0.9231rem;
   border: 1px solid var(--line);
   border-radius: var(--radius-row);
   background: var(--surface);
@@ -536,7 +537,7 @@ html {
     gap: 0.6154rem 1.2308rem;
     height: auto;
     padding: 0.9231rem 1.2308rem;
-    border-right: none;
+    border-inline-end: none;
     border-bottom: 1px solid var(--border);
   }
 
@@ -557,7 +558,8 @@ html {
   }
 
   .sidebar-status {
-    margin: 0 0 0 auto;
+    margin: 0;
+    margin-inline-start: auto;
     padding: 0;
     border-top: none;
   }

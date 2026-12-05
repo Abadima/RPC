@@ -1,6 +1,7 @@
 import {
   currentLanguage,
   fetchDictionary,
+  isRtl,
   resolveLanguage,
   setLanguage,
   translateTree,
@@ -21,6 +22,7 @@ export async function loadLanguage(): Promise<void> {
     const chosen = resolveLanguage(preferences?.language ?? "auto", browser);
     setLanguage(chosen, chosen === "en" ? {} : await fetchDictionary(chosen));
     document.documentElement.lang = chosen;
+    document.documentElement.dir = isRtl(chosen) ? "rtl" : "ltr";
     translateTree(document);
     watchPreferences((next) => {
       if (resolveLanguage(next.language, browser) !== currentLanguage()) location.reload();

@@ -1,5 +1,15 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { formatNumber, msg, parseDictionary, resolveLanguage, setLanguage, t, tn } from "./i18n";
+import {
+  LANGUAGES,
+  formatNumber,
+  isRtl,
+  msg,
+  parseDictionary,
+  resolveLanguage,
+  setLanguage,
+  t,
+  tn,
+} from "./i18n";
 
 afterEach(() => setLanguage("en"));
 
@@ -65,6 +75,12 @@ describe("another language", () => {
     expect(tn(3, "{n} Activity", "{n} Activities")).toBe("3 Activities");
     setLanguage("fr", { Save: { other: "x" } });
     expect(t("Save")).toBe("Save");
+  });
+});
+
+describe("text direction", () => {
+  test("Arabic and Persian are right to left, and no other language is", () => {
+    expect(LANGUAGES.filter(isRtl)).toEqual(["ar", "fa"]);
   });
 });
 

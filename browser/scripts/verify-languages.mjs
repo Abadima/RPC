@@ -4,7 +4,9 @@
 //
 // Covers:
 // - Each language in the popup and the dashboard: the page's own text, text
-//   built by the code, a plural, and the page's `lang`, with no page errors.
+//   built by the code, a plural, and the page's `lang` and `dir`, with no page
+//   errors. Arabic and Persian lay out right to left: the dashboard's sidebar
+//   moves to the right and the arrows that point somewhere flip.
 //   A language without hand-written spot checks opens with its own `lang`
 //   and its own file's footer.
 // - Automatic follows the browser's own language (a French browser),
@@ -69,6 +71,7 @@ async function look({ context, id }, settled) {
   const home = await waitUntil(async () => {
     const seen = await popup.evaluate(() => ({
       lang: document.documentElement.lang,
+      dir: document.documentElement.dir,
       footer: document.getElementById("status-label").textContent,
     }));
     return seen.footer === settled ? seen : false;
@@ -76,6 +79,10 @@ async function look({ context, id }, settled) {
   await popup.click("#settings-button");
   const settings = await popup.evaluate(() =>
     [...document.querySelectorAll(".category .row-title")].map((element) => element.textContent),
+  );
+  const chevronFlipped = await popup.evaluate(
+    () =>
+      getComputedStyle(document.querySelector(".category .row-chevron .icon")).transform !== "none",
   );
   await popup.close();
 
@@ -86,9 +93,24 @@ async function look({ context, id }, settled) {
   const shown = await dashboard.evaluate(() => ({
     nav: [...document.querySelectorAll(".nav-link")].map((element) => element.textContent.trim()),
     summary: document.querySelector('[data-slot="summary"]').textContent,
+    dir: document.documentElement.dir,
+    sidebarAtEnd:
+      document.querySelector(".sidebar").getBoundingClientRect().left >
+      document.querySelector(".main").getBoundingClientRect().left,
   }));
   await dashboard.close();
-  return { home, settings, ...shown, errors };
+  return { home, settings, chevronFlipped, ...shown, errors };
+}
+
+const RIGHT_TO_LEFT = new Set(["ar", "fa"]);
+
+function assertDirection(language, seen) {
+  const rtl = RIGHT_TO_LEFT.has(language);
+  const dir = rtl ? "rtl" : "ltr";
+  assert(seen.home.dir === dir, `${language}: the popup's dir is "${seen.home.dir}"`);
+  assert(seen.dir === dir, `${language}: the dashboard's dir is "${seen.dir}"`);
+  assert(seen.sidebarAtEnd === rtl, `${language}: the sidebar is on the wrong side`);
+  assert(seen.chevronFlipped === rtl, `${language}: the popup's arrows are not mirrored right`);
 }
 
 {
@@ -100,6 +122,7 @@ async function look({ context, id }, settled) {
         const seen = await look(browser, expected.footer);
         assert(seen.errors.length === 0, `${language}: page errors ${seen.errors.join("; ")}`);
         assert(seen.home.lang === language, `${language}: <html lang> is ${seen.home.lang}`);
+        assertDirection(language, seen);
         assert(seen.home.footer === expected.footer, `${language}: footer is ${seen.home.footer}`);
         assert(
           expected.settings.every((word, i) => seen.settings[i] === word),
@@ -124,6 +147,7 @@ async function look({ context, id }, settled) {
         const seen = await look(browser, footer);
         assert(seen.errors.length === 0, `${language}: page errors ${seen.errors.join("; ")}`);
         assert(seen.home.lang === language, `${language}: <html lang> is ${seen.home.lang}`);
+        assertDirection(language, seen);
         assert(seen.home.footer === footer, `${language}: footer is ${seen.home.footer}`);
         log(`${language}: opens in its own file's words`);
       }

@@ -106,6 +106,9 @@ export function setLanguage(next: Language, strings: Dictionary = {}): void {
 
 export const currentLanguage = (): Language => language;
 
+/** Languages written right to left: their pages take `dir="rtl"`. */
+export const isRtl = (candidate: Language): boolean => candidate === "ar" || candidate === "fa";
+
 export const formatNumber = (value: number): string => numbers.format(value);
 
 function fill(template: string, variables?: Variables): string {
