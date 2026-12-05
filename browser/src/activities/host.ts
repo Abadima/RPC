@@ -275,7 +275,12 @@ export class PageHost {
     const message: ToPage | ToCollector =
       live.kind === "collector"
         ? allowed.length > 0
-          ? { type: "collect", kinds: allowed }
+          ? {
+              type: "collect",
+              kinds: allowed,
+              ...(allowed.includes("media") &&
+                live.manifest.info.players && { players: live.manifest.info.players }),
+            }
           : { type: "stop" }
         : {
             type: "settings",

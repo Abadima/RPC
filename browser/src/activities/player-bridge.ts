@@ -3,12 +3,19 @@
  * hears their clock over `postMessage`, and so does the collector, which reads
  * those reports and nothing else (no frame markup, no stream, no commands).
  *
- * - `aniembed` (AnimeX's player): `{ source: "aniembed", version: 1, name, data }`
- *   with the whole state on play, pause, seeked, progress, ended;
+ * Parousia knows no player by name: one is heard only if the page's Activity
+ * declared its tag in `players`, the value of its messages' `source`,
+ * `channel` or `type`. Two kinds of message count:
+ *
+ * - A player that names itself in `source`: `{ source, version: 1, ... }`,
+ *   with its whole state in `data` (or `data.state`) on `ready`, `play`,
+ *   `playing`, `pause`, `seeked`, `progress`, `timeupdate` and `ended`, and the
+ *   event's name in `name` or, as `type: "event"`, in `event`. Its replies to
+ *   commands (`type: "response"`) say nothing about the clock, and
  *   `providerchange` replaces the source.
- * - MegaCloud-family embeds: `{ type: "watching-log", currentTime, duration }`
- *   (or `{ channel: "megacloud", event: "time", ... }`) several times a second
- *   while playing, so silence is a pause.
+ * - A time stream, tagged by `channel` or `type`: `{ currentTime, duration }`
+ *   (or `{ event: "time", time, duration }`) several times a second while
+ *   playing, so silence is a pause.
  *
  * A message counts only from an iframe of this document, from the origin it was
  * loaded from, and everything in it is bounded.
@@ -49,58 +56,68 @@ const seconds = (value: unknown): number | undefined =>
     ? value
     : undefined;
 
-/** `aniembed` events that say where a player is. */
-const ANIEMBED_READINGS: ReadonlySet<string> = new Set([
+/** The events of a player that names itself that say where it is. */
+const READINGS: ReadonlySet<string> = new Set([
   "ready",
   "play",
+  "playing",
   "pause",
   "seeked",
   "progress",
+  "timeupdate",
   "ended",
 ]);
 
-export function parsePlayerMessage(data: unknown): PlayerEvent | null {
+const speed = (value: unknown): number | undefined =>
+  typeof value === "number" && Number.isFinite(value) && value > 0 && value <= MAX_RATE
+    ? value
+    : undefined;
+
+/** A player's state as the event `name` carried it. */
+function readingOf(name: string, state: Record<string, unknown>): PlayerEvent | null {
+  const time = seconds(state.currentTime);
+  if (time === undefined) return null;
+  const duration = seconds(state.duration);
+  const rate = speed(state.playbackRate) ?? speed(state.rate);
+  const paused =
+    typeof state.paused === "boolean"
+      ? state.paused
+      : name === "pause" || name === "ended" || name === "ready"
+        ? true
+        : name === "play" || name === "playing"
+          ? false
+          : undefined;
+  return {
+    type: "reading",
+    time,
+    ...(duration !== undefined && duration > 0 && { duration }),
+    ...(paused !== undefined && { paused: name === "ended" ? true : paused }),
+    ...(rate !== undefined && { rate }),
+    stream: false,
+    seeked: name === "seeked",
+  };
+}
+
+export function parsePlayerMessage(
+  data: unknown,
+  sources: ReadonlySet<string> = new Set(),
+): PlayerEvent | null {
   if (!isObject(data)) return null;
 
-  if (data.source === "aniembed" && data.version === 1 && typeof data.name === "string") {
-    if (data.name === "providerchange") return { type: "reset" };
-    if (!ANIEMBED_READINGS.has(data.name) || !isObject(data.data)) return null;
-    const state = isObject(data.data.state) ? data.data.state : data.data;
-    const time = seconds(state.currentTime);
-    if (time === undefined) return null;
-    const duration = seconds(state.duration);
-    const rate =
-      typeof state.playbackRate === "number" &&
-      Number.isFinite(state.playbackRate) &&
-      state.playbackRate > 0 &&
-      state.playbackRate <= MAX_RATE
-        ? state.playbackRate
-        : undefined;
-    const paused =
-      typeof state.paused === "boolean"
-        ? state.paused
-        : data.name === "pause" || data.name === "ended" || data.name === "ready"
-          ? true
-          : data.name === "play"
-            ? false
-            : undefined;
-    return {
-      type: "reading",
-      time,
-      ...(duration !== undefined && duration > 0 && { duration }),
-      ...(paused !== undefined && { paused: data.name === "ended" ? true : paused }),
-      ...(rate !== undefined && { rate }),
-      stream: false,
-      seeked: data.name === "seeked",
-    };
+  if (typeof data.source === "string" && sources.has(data.source)) {
+    if (data.version !== 1) return null;
+    const name =
+      typeof data.name === "string" ? data.name : data.type === "event" ? data.event : null;
+    if (typeof name !== "string") return null;
+    if (name === "providerchange") return { type: "reset" };
+    if (!READINGS.has(name) || !isObject(data.data)) return null;
+    return readingOf(name, isObject(data.data.state) ? data.data.state : data.data);
   }
 
-  const streamed =
-    data.type === "watching-log"
-      ? seconds(data.currentTime)
-      : data.channel === "megacloud" && data.event === "time"
-        ? seconds(data.time)
-        : undefined;
+  const tagged = (tag: unknown): boolean => typeof tag === "string" && sources.has(tag);
+  if (!tagged(data.channel) && !tagged(data.type)) return null;
+  if (data.event !== undefined && data.event !== "time") return null;
+  const streamed = seconds(data.currentTime ?? data.time);
   if (streamed === undefined) return null;
   const duration = seconds(data.duration);
   return {
@@ -140,8 +157,12 @@ export class PlayerBridge {
    * way worth reporting now (a pause, a seek, a new source), not just a
    * reading that moves the clock along.
    */
-  accept(event: { data: unknown; source: unknown; origin: string }, now: number): boolean {
-    const parsed = parsePlayerMessage(event.data);
+  accept(
+    event: { data: unknown; source: unknown; origin: string },
+    now: number,
+    sources: ReadonlySet<string> = new Set(),
+  ): boolean {
+    const parsed = parsePlayerMessage(event.data, sources);
     if (parsed === null || event.source === null || event.source === undefined) return false;
     const frame = [...this.frames()].find(
       (candidate) => candidate.isConnected && candidate.contentWindow === event.source,

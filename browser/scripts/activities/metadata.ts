@@ -28,6 +28,7 @@ export interface Draft {
   discordClientId?: string;
   settings?: ActivitySetting[];
   data?: PageDataKind[];
+  players?: string[];
   origins?: string[];
 }
 
@@ -138,6 +139,7 @@ export function manifestFrom(draft: Draft): ActivityManifest {
   if (draft.data && draft.data.length > 0) {
     info.data = [...new Set(draft.data)];
     info.origins = [...new Set(draft.origins ?? draft.hosts.map(hostOrigin))];
+    if (draft.players && draft.players.length > 0) info.players = [...new Set(draft.players)];
   }
   return { info, match: draft.match };
 }

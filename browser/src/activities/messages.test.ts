@@ -165,6 +165,16 @@ describe("PreMiD page messages", () => {
       type: "collect",
       kinds: ["media"],
     });
+    expect(
+      parseToCollector({
+        type: "collect",
+        kinds: ["media"],
+        players: ["tunes-player", "tunes-player", 5, "not a source", "b:c", "d", "e", "f"],
+      }),
+    ).toEqual({ type: "collect", kinds: ["media"], players: ["tunes-player", "b:c", "d", "e"] });
+    expect(
+      parseToCollector({ type: "collect", kinds: ["media"], players: "tunes-player" }),
+    ).toEqual({ type: "collect", kinds: ["media"] });
     expect(parseToCollector({ type: "background", on: true })).toEqual({
       type: "background",
       on: true,

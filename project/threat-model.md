@@ -87,7 +87,7 @@ Only the Presence the selected Activity produced, under the extension's Privacy 
 
 ## Activities and Page Access
 
-Native Activities use Parousia's collector; PreMiD Activities are third-party code compiled into the extension. Both run only when on, and where they read pages, only on granted sites.
+Native Activities use Parousia's collector, which takes a player's clock from an iframe only if the Activity declared that player, and only from an iframe of the page at the origin it loaded from, with every value bounded; PreMiD Activities are third-party code compiled into the extension. Both run only when on, and where they read pages, only on granted sites.
 
 - **Isolation:** Activity messages are parsed and bounded; a port is tied to this extension, a tab, an Activity that's on, and a granted site; at most 64 messages wait per port (an unanswered page read gives up after 5 s). Content scripts can't reach extension storage where the browser allows restricting it; on Firefox the PreMiD runtime removes the API from its world.
 - **Page-world access:** helpers read only requested paths and refuse `__proto__`, `constructor`, and `prototype`. `readPage` refuses the page's evaluators (`eval`, `Function`, string timers, `document.write`) and anything reached through them (`eval.call`). This keeps the bridge from evaluating text; it is not a wall between an Activity and the page, since a content script shares the DOM (inline handlers, script elements, `javascript:` links, `insertAdjacentHTML`), limited only by the page's CSP. The controls are review and pinned sources, and the build leaves out scripts that assign page text to `innerHTML`.

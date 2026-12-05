@@ -174,6 +174,7 @@ export function unchanged(data: PageData, before: PageData | null): boolean {
 
 export function startCollector(activity: string): void {
   let kinds: PageDataKind[] = [];
+  let players: ReadonlySet<string> = new Set();
   let sent: PageData | null = null;
   let closed = false;
   let background = false;
@@ -186,7 +187,7 @@ export function startCollector(activity: string): void {
   );
   const onMessage = (event: MessageEvent): void => {
     // A pause, a seek or a new source is news now, not on the next tick.
-    if (!closed && kinds.includes("media") && bridge.accept(event, Date.now())) tick();
+    if (!closed && kinds.includes("media") && bridge.accept(event, Date.now(), players)) tick();
   };
 
   const stop = (): void => {
@@ -211,6 +212,7 @@ export function startCollector(activity: string): void {
           stop();
         } else if (message?.type === "collect") {
           kinds = message.kinds;
+          players = new Set(message.players);
           sent = null;
           tick();
         } else if (message?.type === "background") {

@@ -92,6 +92,7 @@ describe("one pipeline for both sources", () => {
         source: "parousia",
         icon: "https://tunes.example/icon.png",
         data: ["media", "thumbnails"],
+        players: ["tunes-player"],
         origins: ["https://tunes.example/*"],
       },
       match: { patterns: ["https://tunes.example/listen*"] },
@@ -158,12 +159,21 @@ describe("native Activities (parousia-project/activities)", () => {
       await place("C/Creators", { ...valid, id: "creators", data: ["creatorIcons"] });
       await place("I/Icon", { ...valid, id: "icon", icon: "http://site.example/icon.png" });
       await place("V/Version", { ...valid, id: "version", version: "1.0" });
+      await place("P/Players", { ...valid, id: "players", data: ["thumbnails"], players: ["a"] });
+      await place("B/Bad Players", {
+        ...valid,
+        id: "bad-players",
+        data: ["media"],
+        players: ["not a source", "a", "b", "c", "d"],
+      });
       const { native, problems } = await discover("parousia", root);
       expect(native.map((found) => found.manifest.info.id)).toEqual(["site"]);
       expect(problems).toEqual([
+        "websites/B/Bad Players: players must list 1 to 4 player sources",
         'websites/C/Creators: data: "creatorIcons" isn\'t one of media, thumbnails',
         'websites/E/Everywhere: matches: "*://*/*" isn\'t a match pattern for particular sites',
         "websites/I/Icon: icon must be an https image URL of at most 256 characters",
+        "websites/P/Players: players are for the media page data: data must list media",
         'websites/U/Unknown: unknown key "permissions"',
         "websites/V/Version: version must be MAJOR.MINOR.PATCH",
         'websites/W/Wrong Id: id must be "wrong-id", the folder\'s name in lowercase words joined by "-"',
@@ -581,6 +591,7 @@ describe("the packaged build", () => {
         source: "parousia",
         icon: "https://tunes.example/icon.png",
         data: ["media", "thumbnails"],
+        players: ["tunes-player"],
         origins: ["https://tunes.example/*"],
         variants: ["tunes", "premid:Tunes"],
       },

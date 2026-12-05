@@ -1,6 +1,12 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { ActivitySetting, PageDataKind, SettingValue } from "../../src/core/activity";
+import {
+  MAX_PLAYERS,
+  PLAYER_SOURCE,
+  type ActivitySetting,
+  type PageDataKind,
+  type SettingValue,
+} from "../../src/core/activity";
 import { compileMatchPattern, patternHost } from "../../src/core/match-pattern";
 import type { ActivityManifest } from "../../src/activities/manifest";
 import { FOLDER_NAME, activityId, folderLetter, type WebsiteFolder } from "./discover";
@@ -51,6 +57,7 @@ const METADATA_KEYS = new Set([
   "discordClientId",
   "icon",
   "data",
+  "players",
   "settings",
 ]);
 const SETTING_KEYS = new Set([
@@ -122,6 +129,7 @@ export function parseNativeMetadata(
     discordClientId,
     icon,
     data,
+    players,
     settings,
   } = value;
   if (apiVersion !== 1) {
@@ -181,6 +189,20 @@ export function parseNativeMetadata(
       }
     }
   }
+  const sources: string[] = [];
+  if (players !== undefined) {
+    if (!kinds.includes("media")) {
+      problems.push("players are for the media page data: data must list media");
+    }
+    if (!Array.isArray(players) || players.length === 0 || players.length > MAX_PLAYERS) {
+      problems.push(`players must list 1 to ${MAX_PLAYERS} player sources`);
+    } else {
+      for (const source of players) {
+        if (typeof source === "string" && PLAYER_SOURCE.test(source)) sources.push(source);
+        else problems.push(`players: ${JSON.stringify(source)} isn't a player source`);
+      }
+    }
+  }
   const parsedSettings: ActivitySetting[] = [];
   if (settings !== undefined) {
     if (!Array.isArray(settings) || settings.length > LIMITS.settings) {
@@ -223,6 +245,7 @@ export function parseNativeMetadata(
     ...(typeof discordClientId === "string" && { discordClientId }),
     settings: parsedSettings,
     data: kinds,
+    players: sources,
     origins: patterns.map(patternOrigin),
   });
   return { manifest, problems };

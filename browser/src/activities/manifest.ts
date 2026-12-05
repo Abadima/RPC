@@ -159,6 +159,7 @@ export function catalogEntry(info: ActivityInfo): ActivityInfo {
   const {
     settings: _settings,
     data: _data,
+    players: _players,
     discordClientId: _discordClientId,
     version: _version,
     ...entry

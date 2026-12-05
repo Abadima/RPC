@@ -39,6 +39,7 @@ const tunes: ActivityManifest = {
     hosts: ["tunes.example"],
     source: "parousia",
     data: ["media", "thumbnails"],
+    players: ["tunes-player"],
     origins: ["https://tunes.example/*"],
   },
   match: { patterns: ["https://tunes.example/*"] },
@@ -458,7 +459,7 @@ describe("PageHost: native Activities that take page data", () => {
     port.send({ type: "hello", activity: "tunes" });
     await settle();
     expect(port.posted).toEqual([
-      { type: "collect", kinds: ["media"] },
+      { type: "collect", kinds: ["media"], players: ["tunes-player"] },
       { type: "background", on: false },
     ]);
     port.send({
