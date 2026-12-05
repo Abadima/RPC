@@ -14,8 +14,12 @@ rustflags = ["-C", "target-feature=+crt-static"]
 [target.x86_64-unknown-linux-musl]
 rustflags = ["-C", "link-arg=-Wl,-z,pack-relative-relocs"]
 
+# Linked with lld: the rebuilt standard library leaves musl's 128-bit float
+# helpers (__addtf3) unresolved when GNU ld links it on ARM64. It isn't a PIE
+# there, so it has no relocations to pack.
 [target.aarch64-unknown-linux-musl]
-rustflags = ["-C", "link-arg=-Wl,-z,pack-relative-relocs"]
+linker = "rust-lld"
+rustflags = ["-C", "linker-flavor=ld.lld", "-C", "link-self-contained=yes"]
 
 # The release build, with the standard library rebuilt without its backtrace
 # symbolizer and with size-optimized algorithms (about a quarter smaller on
