@@ -22,6 +22,14 @@ on:
         description: "The release (1.2.3 or 1.2.3-rc.1), which is the extension's version. Empty reads the Chromium manifest."
         type: string
         default: ""
+      flatpak-updates:
+        description: "Sign the Flatpaks' repository, which their bundles then follow for updates. A release does; Nightly doesn't, so its bundles never update to a release."
+        type: boolean
+        default: false
+    secrets:
+      flatpak_gpg_key:
+        description: "The secret key that signs the Flatpak repository. Needed with flatpak-updates."
+        required: false
     outputs:
       version:
         value: ${{ jobs.check.outputs.version }}
@@ -181,6 +189,74 @@ jobs:
         with:
           name: asset-desktop-notices
           path: notices/parousia-desktop-notices.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  # The Linux binaries as Flatpak bundles, both architectures on one runner since nothing here runs them.
+  flatpak:
+    name: Flatpak
+    needs: desktop-linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download
+        uses: actions/download-artifact@v8
+        with:
+          pattern: asset-desktop-linux-*
+          merge-multiple: true
+          path: bin
+
+      - name: Install flatpak
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak
+
+      # Only this step sees the key.
+      - name: Package the Flatpaks
+        env:
+          UPDATES: ${{ inputs.flatpak-updates }}
+          GPG_KEY: ${{ secrets.flatpak_gpg_key }}
+        run: |
+          sign=
+          if [ "$UPDATES" = true ]; then
+            [ -n "$GPG_KEY" ] || { echo "::error::the FLATPAK_GPG_KEY secret is not set, so the Flatpaks can't be signed"; exit 1; }
+            GNUPGHOME="$(mktemp -d "$RUNNER_TEMP/gnupg.XXXXXX")"
+            export GNUPGHOME
+            printf '%s\n' "$GPG_KEY" | gpg --batch --quiet --import
+            sign=--sign
+          fi
+          desktop/flatpak/build.sh $sign out \
+            x86_64=bin/parousia-desktop-linux-x86_64 aarch64=bin/parousia-desktop-linux-aarch64
+          if [ -n "$sign" ]; then tar -C out/site -cf out/parousia-flatpak-repo.tar .; fi
+
+      - name: Check the Flatpaks
+        run: |
+          for arch in x86_64 aarch64; do
+            desktop/flatpak/check.sh "bin/parousia-desktop-linux-$arch" "$arch" "out/parousia-desktop-linux-$arch.flatpak"
+          done
+
+      # Updates end to end, with a throwaway key and a loopback web server.
+      - name: Check the update path
+        run: desktop/flatpak/check-update.sh bin/parousia-desktop-linux-x86_64 x86_64
+
+      - name: Upload the bundles
+        uses: actions/upload-artifact@v7
+        with:
+          name: asset-desktop-flatpak
+          path: out/*.flatpak
+          if-no-files-found: error
+          retention-days: 7
+
+      # What the website serves at /flatpak/; Release attaches it to the release.
+      - name: Upload the repository
+        if: inputs.flatpak-updates
+        uses: actions/upload-artifact@v7
+        with:
+          name: flatpak-repo
+          path: out/parousia-flatpak-repo.tar
           if-no-files-found: error
           retention-days: 7
 
@@ -373,7 +449,7 @@ jobs:
 
   assemble:
     name: Checksums
-    needs: [check, desktop-linux, desktop-windows, browser]
+    needs: [check, desktop-linux, flatpak, desktop-windows, browser]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -389,7 +465,9 @@ jobs:
         run: |
           expected="parousia-chromium.zip
           parousia-desktop-linux-aarch64
+          parousia-desktop-linux-aarch64.flatpak
           parousia-desktop-linux-x86_64
+          parousia-desktop-linux-x86_64.flatpak
           parousia-desktop-notices.txt
           parousia-desktop-windows-aarch64.exe
           parousia-desktop-windows-x86_64.exe
