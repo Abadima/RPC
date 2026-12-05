@@ -41,12 +41,12 @@ describe("parsePreferences", () => {
     expect(parsePreferences(undefined)).toEqual(DEFAULT_PREFERENCES);
   });
 
-  test("showing media presence is off by default, and only a real boolean turns it on", () => {
-    expect(DEFAULT_PREFERENCES.showMediaPresence).toBe(false);
+  test("showing media presence is on by default, and only a real boolean turns it off", () => {
+    expect(DEFAULT_PREFERENCES.showMediaPresence).toBe(true);
     expect(parsePreferences({ showMediaPresence: true }).showMediaPresence).toBe(true);
     expect(parsePreferences({ showMediaPresence: false }).showMediaPresence).toBe(false);
-    for (const bad of ["true", 1, null, [], {}]) {
-      expect(parsePreferences({ showMediaPresence: bad }).showMediaPresence).toBe(false);
+    for (const bad of ["false", 0, null, [], {}]) {
+      expect(parsePreferences({ showMediaPresence: bad }).showMediaPresence).toBe(true);
     }
   });
 

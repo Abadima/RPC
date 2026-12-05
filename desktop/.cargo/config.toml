@@ -1,8 +1,32 @@
 # Statically link the C runtime so a Windows exe needs no Visual C++
 # Redistributable. Scoped to the Windows targets: Linux release builds get
-# the same result from musl, which links statically by default.
+# the same result from musl, which links statically by default. build.rs
+# takes the Universal C Runtime from Windows.
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]
 
 [target.aarch64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]
+
+# The Linux release binaries are static PIEs, which relocate themselves at
+# start: packed (RELR) relocations take 296 bytes where plain ones took
+# 22 KB, about 20 KB off each download. musl has applied them since 1.2.4.
+[target.x86_64-unknown-linux-musl]
+rustflags = ["-C", "link-arg=-Wl,-z,pack-relative-relocs"]
+
+[target.aarch64-unknown-linux-musl]
+rustflags = ["-C", "link-arg=-Wl,-z,pack-relative-relocs"]
+
+# The release build, with the standard library rebuilt without its backtrace
+# symbolizer and with size-optimized algorithms (about a quarter smaller on
+# Linux). Panics, unwinding, and Drop cleanup are unchanged. Needs the rust-src
+# component and RUSTC_BOOTSTRAP=1 in the environment, which this file can't set:
+# `RUSTC_BOOTSTRAP=1 cargo small --target <triple>`, or `./build-small.sh`.
+[alias]
+small = [
+    "build",
+    "--release",
+    "--locked",
+    "-Zbuild-std=std,panic_unwind",
+    "-Zbuild-std-features=panic-unwind,backtrace-trace-only,optimize_for_size",
+]

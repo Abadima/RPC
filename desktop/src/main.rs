@@ -40,6 +40,16 @@ Commands (talk to the running Desktop):
   --debug                       Start with debug logging on
   --json                        Print command results as JSON";
 
+#[cfg(windows)]
+const WINDOWS_USAGE: &str = "\n  --uninstall-autostart         Remove Desktop's Start at login entry, whichever copy added it";
+#[cfg(not(windows))]
+const WINDOWS_USAGE: &str = "";
+
+#[cfg(target_os = "linux")]
+const LINUX_USAGE: &str = "\n  --install [--autostart]       Add Desktop to the app menu with its icon, and with --autostart start it at login\n  --uninstall                   Remove what --install and Start at login added";
+#[cfg(not(target_os = "linux"))]
+const LINUX_USAGE: &str = "";
+
 fn main() -> ExitCode {
     // Commands typed into a terminal print there; a plain launch stays windowless.
     if std::env::args_os().len() > 1 {
@@ -83,19 +93,73 @@ fn main() -> ExitCode {
             },
             json,
         ),
+        #[cfg(windows)]
+        ["--uninstall-autostart"] => uninstall_autostart(),
+        #[cfg(target_os = "linux")]
+        ["--install"] => install(false),
+        #[cfg(target_os = "linux")]
+        ["--install", "--autostart"] => install(true),
+        #[cfg(target_os = "linux")]
+        ["--uninstall"] => uninstall(),
         ["--version" | "-V"] => {
             println!("Parousia-Desktop {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
         ["--help" | "-h" | "help"] => {
-            println!("{USAGE}");
+            println!("{USAGE}{WINDOWS_USAGE}{LINUX_USAGE}");
             ExitCode::SUCCESS
         }
         _ => {
-            eprintln!("{USAGE}");
+            eprintln!("{USAGE}{WINDOWS_USAGE}{LINUX_USAGE}");
             ExitCode::from(2)
         }
     }
+}
+
+#[cfg(windows)]
+fn uninstall_autostart() -> ExitCode {
+    match platform::unregister_startup() {
+        Ok(true) => println!("Removed the Start at login entry."),
+        Ok(false) => println!("There was no Start at login entry."),
+        Err(err) => return fail(format!("couldn't remove the Start at login entry: {err}")),
+    }
+    ExitCode::SUCCESS
+}
+
+#[cfg(target_os = "linux")]
+fn install(autostart: bool) -> ExitCode {
+    let exe = match std::env::current_exe() {
+        Ok(exe) => exe,
+        Err(err) => return fail(format!("can't tell where Desktop is: {err}")),
+    };
+    match platform::install(&exe, autostart) {
+        Ok(written) => {
+            println!(
+                "Installed for {}. Run this again if you move Desktop.",
+                exe.display()
+            );
+            for path in written {
+                println!("  {}", path.display());
+            }
+            ExitCode::SUCCESS
+        }
+        Err(err) => fail(format!("couldn't install: {err}")),
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn uninstall() -> ExitCode {
+    match platform::uninstall() {
+        Ok(removed) if removed.is_empty() => println!("There was nothing to remove."),
+        Ok(removed) => {
+            println!("Removed:");
+            for path in removed {
+                println!("  {}", path.display());
+            }
+        }
+        Err(err) => return fail(format!("couldn't uninstall: {err}")),
+    }
+    ExitCode::SUCCESS
 }
 
 fn fail(message: impl std::fmt::Display) -> ExitCode {

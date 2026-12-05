@@ -17,7 +17,7 @@ This roadmap tracks remaining milestones. See `project/architecture.md` for arch
 - [ ] Windows: check the balloon notifications (a blocked extension, a second launch) by script; they're built, but Windows 11 shows them as toasts that UI Automation can't read reliably
 - [ ] Windows on ARM64: built and linted for `aarch64-pc-windows-msvc`, never run (no ARM device)
 - [ ] macOS tray and OS-user connection checks
-- [ ] Start at login on Linux (an autostart entry) and macOS (a login item), and extension installation assistance (Windows has Start at login in the tray menu)
+- [ ] Start at login on macOS (a login item), and extension installation assistance (Windows and Linux have Start at login in the tray menu)
 - [ ] macOS: run the native-system checks on a Mac. The control socket and its lock, and Discord's socket with the kernel's check of who listens on it (`getpeereid`), are Linux's code, reviewed and tested there (`project/threat-model.md`), and build and lint for `aarch64-apple-darwin`, but have never run on one
 
 ### Compatibility

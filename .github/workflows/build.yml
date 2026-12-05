@@ -7,9 +7,10 @@ name: Build
 #
 # Desktop is one static binary per platform, named parousia-desktop-<os>-<arch>:
 #   Linux    musl, so no glibc or any other library is needed (x86_64, aarch64)
-#   Windows  the C runtime linked in, so only Windows' own DLLs are needed
-#            (x86_64, aarch64). ARM64 is cross-compiled on an x64 runner, so it
-#            is built and inspected but not run.
+#   Windows  the Visual C++ runtime linked in, the C runtime from Windows, so
+#            only Windows' own DLLs are needed (x86_64, aarch64). ARM64 is
+#            cross-compiled on an x64 runner, so it is built and inspected
+#            but not run.
 # The browser side is parousia-chromium.zip, parousia-firefox.zip, and the
 # userscript parousia.user.js (plus a gzip of it). The Activity sources are
 # each repository's main branch when this runs, and the revisions used come
@@ -98,14 +99,18 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+          components: rust-src
 
       - name: Test
         run: cargo test --locked --target ${{ matrix.target }}
         working-directory: desktop
 
+      # `cargo small` is in desktop/.cargo/config.toml; it rebuilds the standard library.
       - name: Build
-        run: cargo build --release --locked --target ${{ matrix.target }}
+        run: cargo small --target ${{ matrix.target }}
         working-directory: desktop
+        env:
+          RUSTC_BOOTSTRAP: "1"
 
       - name: Stage
         run: |
@@ -119,6 +124,22 @@ jobs:
           file "out/$ASSET"
           if readelf -lW "out/$ASSET" | grep -q INTERP; then echo "::error::it asks for a dynamic loader"; exit 1; fi
           if readelf -dW "out/$ASSET" | grep -q NEEDED; then echo "::error::it needs shared libraries"; exit 1; fi
+
+      - name: Check its package note
+        run: |
+          readelf -p .note.package "out/$ASSET" | grep -Fq "\"version\":\"$VERSION\"" \
+            || { echo "::error::no .note.package naming version $VERSION"; exit 1; }
+
+      - name: Check it installs and uninstalls its menu entry
+        run: |
+          home="$(mktemp -d "$RUNNER_TEMP/parousia-home.XXXXXX")"
+          export XDG_DATA_HOME="$home/data" XDG_CONFIG_HOME="$home/config"
+          "out/$ASSET" --install --autostart
+          for file in data/icons/hicolor/scalable/apps/parousia-desktop.svg data/applications/parousia-desktop.desktop config/autostart/parousia-desktop.desktop; do
+            [ -s "$home/$file" ] || { echo "::error::--install did not write $file"; exit 1; }
+          done
+          "out/$ASSET" --uninstall
+          [ -z "$(find "$home" -type f)" ] || { echo "::error::--uninstall left files behind"; exit 1; }
 
       - name: Smoke test
         run: |
@@ -192,15 +213,19 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+          components: rust-src
 
       - name: Test
         if: matrix.runs
         run: cargo test --locked --target ${{ matrix.target }}
         working-directory: desktop
 
+      # `cargo small` is in desktop/.cargo/config.toml; it rebuilds the standard library.
       - name: Build
-        run: cargo build --release --locked --target ${{ matrix.target }}
+        run: cargo small --target ${{ matrix.target }}
         working-directory: desktop
+        env:
+          RUSTC_BOOTSTRAP: "1"
 
       - name: Stage
         run: |
@@ -225,6 +250,18 @@ jobs:
             $_ -match $runtime -or ($_ -notlike 'api-ms-win-*' -and -not (Test-Path (Join-Path $system $_)))
           }
           if ($unexpected) { throw "Not part of Windows: $($unexpected -join ', ')" }
+          # build.rs takes the C runtime from Windows; none imported means it was linked in.
+          if (-not ($found -like 'api-ms-win-crt-*')) { throw 'The Universal C Runtime is linked in, not taken from Windows' }
+
+      # desktop/build.rs links in the version information. Checked on ARM64 too, though it isn't run.
+      - name: Check its version information
+        run: |
+          $info = (Get-Item "out/$env:ASSET").VersionInfo
+          $info | Format-List FileDescription, CompanyName, ProductName, FileVersion, ProductVersion
+          if ($info.FileVersion -ne $env:VERSION -or $info.ProductVersion -ne $env:VERSION) {
+            throw "version information is missing or wrong: '$($info.FileVersion)'"
+          }
+          if ($info.FileDescription -ne 'Parousia Desktop') { throw "unexpected description: '$($info.FileDescription)'" }
 
       - name: Smoke test
         if: matrix.runs
