@@ -109,9 +109,12 @@ jobs:
           targets: ${{ matrix.target }}
           components: rust-src
 
+      # Its own target directory: sharing one with the build below breaks the rebuilt standard library on ARM64.
       - name: Test
         run: cargo test --locked --target ${{ matrix.target }}
         working-directory: desktop
+        env:
+          CARGO_TARGET_DIR: target-test
 
       # `cargo small` is in desktop/.cargo/config.toml; it rebuilds the standard library.
       - name: Build
