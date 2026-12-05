@@ -21,7 +21,7 @@ On Windows, `cargo test` runs against the real thing: named pipes (the control p
 
 Release builds come from the `Release` workflow, which runs when a `vX.Y.Z` tag is pushed to `main`. They're standalone, stripped, and size-optimized (`opt-level = "z"`, LTO, and a rebuilt standard library: `cargo small`, or `./build-small.sh` locally, which needs `rustup component add rust-src`), under 1 MB.
 
-- **Linux:** x86_64 and aarch64, built for `*-unknown-linux-musl`
+- **Linux:** x86_64 and aarch64, built for `*-unknown-linux-musl`. A `.note.package` names the program and version (`readelf -n`, and `coredumpctl` after a crash).
 - **Windows:** x86_64 and aarch64, built with MSVC, with no console window. The C runtime comes from Windows, and `build.rs` adds version information, a manifest, and the icon. Not code-signed yet.
 - **macOS:** not available yet
 
@@ -39,7 +39,7 @@ Desktop identifies browser clients by their `Origin`.
 
 - The Chrome Web Store build is recognized automatically.
 - Development builds and every Firefox install must be allowed once with `Parousia-Desktop allow <origin>`. Firefox gives each install its own origin, the Add-ons listing included.
-- Refused extensions can also be allowed from the tray's Diagnostics menu.
+- Refused extensions can also be allowed from the tray's Diagnostics menu, or on Linux with the Allow button on the "Unrecognized extension blocked" notification.
 - Userscripts are off by default. Turn them on with **Allow userscripts**.
 - On Linux and Windows, connections from other OS users are refused before anything is read.
 
@@ -107,9 +107,11 @@ The command socket is `$XDG_RUNTIME_DIR/parousia/desktop.sock` on Linux, or in t
 
 The tray is optional.
 
-- **Linux:** StatusNotifierItem
+- **Linux:** StatusNotifierItem. Settings > **Start at login** adds an autostart entry (see below).
 - **Windows:** notification-area icon. Settings > **Start at login** adds an entry under your own `Run` key, the one Task Manager's Startup tab lists. Windows then starts Desktop with the tray, and nothing else is installed. Unticking removes the entry even if it points to an older location, and `Parousia-Desktop --uninstall-autostart` does the same from a terminal (run it before deleting Desktop). Whether Windows lets the entry run is its own switch in Settings > Apps > Startup, which Desktop neither reads nor changes.
 - **macOS:** not available yet
+
+On Linux, `Parousia-Desktop --install` adds Desktop to the app menu with its icon, and `--install --autostart` also starts it at login (the tray's Start at login does the same). `--uninstall` removes exactly what those wrote. Once installed, notifications carry the icon too. They are plain freedesktop.org files (a Desktop Entry, the `hicolor` icon, XDG autostart) in your own `$XDG_DATA_HOME` and `$XDG_CONFIG_HOME`, so they work the same on any distribution and desktop that follows them. They point at the copy of Desktop you ran, so run `--install` again after moving it. A compositor with no session manager (Hyprland or sway started on their own, i3) doesn't read autostart entries: add `Parousia-Desktop` to its own startup commands. A file manager keeps showing the generic executable icon on the downloaded file itself; only menus and launchers use the icon.
 
 The tray shows status, Discord presence, connected browsers, diagnostics, settings, and notifications, and it has a quit control.
 

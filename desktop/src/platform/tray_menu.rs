@@ -24,8 +24,8 @@ const EVENTS: i32 = 26;
 const SETTINGS: i32 = 30;
 const TOGGLE_USERSCRIPTS: i32 = 32;
 const TOGGLE_DEBUG: i32 = 33;
-/// Not in every tray: the Windows one adds it (`add_setting`).
-#[cfg(windows)]
+/// Not in every tray: the Windows and Linux ones add it (`add_setting`).
+#[cfg(any(windows, target_os = "linux"))]
 pub const TOGGLE_STARTUP: i32 = 34;
 const SEPARATOR_2: i32 = 40;
 const QUIT: i32 = 41;
@@ -249,14 +249,14 @@ fn client_item(client: &ClientStatus) -> Item {
 
 /// Puts `item` at the end of the Settings menu, for a setting only one
 /// operating system has.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub fn add_setting(tree: &mut Item, item: Item) {
     if let Some(settings) = tree.children.iter_mut().find(|child| child.id == SETTINGS) {
         settings.children.push(item);
     }
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub fn check_item(id: i32, label: &str, checked: bool) -> Item {
     Item::check(id, label, checked)
 }

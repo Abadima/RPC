@@ -4,13 +4,17 @@
 //! on the session bus (no timers or polling); Hub changes are pushed out as
 //! signals. Sandboxed Flatpak apps reach only the names their manifest grants.
 
+mod alerts;
 mod dbus;
 mod render;
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
+use alerts::Alerts;
 use dbus::{Bus, Kind, Message, Value};
+
+use super::launcher;
 
 use crate::app::hub::{Hub, HubEvent};
 use crate::platform::TrayExit as Exit;
@@ -45,6 +49,8 @@ struct Tray {
     /// The menu as last sent, to answer `AboutToShow` honestly.
     shown: Mutex<Option<menu::Item>>,
     tooltip: Mutex<String>,
+    /// Notifications with an Allow button.
+    alerts: Mutex<Alerts>,
 }
 
 pub fn run(hub: Arc<Hub>) -> Exit {
@@ -60,6 +66,7 @@ pub fn run(hub: Arc<Hub>) -> Exit {
         pixmaps: pixmaps(),
         shown: Mutex::new(None),
         tooltip: Mutex::new(String::new()),
+        alerts: Mutex::new(Alerts::default()),
     });
 
     // Hello has to be first; the rest can be pipelined behind it.
@@ -81,6 +88,17 @@ pub fn run(hub: Arc<Hub>) -> Exit {
                 "type='signal',sender='{BUS}',interface='{BUS}',member='NameOwnerChanged',arg0='{WATCHER}'"
             ))],
         ),
+        // Presses of a notification's Allow button, and its closing.
+        Message::method_call(
+            BUS,
+            "/org/freedesktop/DBus",
+            BUS,
+            "AddMatch",
+            vec![Value::Str(format!(
+                "type='signal',sender='{0}',interface='{0}'",
+                alerts::SERVER
+            ))],
+        ),
     ];
     for message in &setup {
         if let Err(err) = tray.bus.send(message) {
@@ -97,6 +115,12 @@ pub fn run(hub: Arc<Hub>) -> Exit {
             Ok(message) => message,
             Err(err) => return Exit::Unavailable(format!("lost the session bus: {err}")),
         };
+        if matches!(message.kind, Kind::MethodReturn | Kind::Error) {
+            tray.alerts
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .answered(&message);
+        }
         match message.kind {
             Kind::MethodCall => {
                 if let Some(Action::Quit) = tray.handle_call(&message) {
@@ -104,6 +128,7 @@ pub fn run(hub: Arc<Hub>) -> Exit {
                 }
             }
             Kind::Signal if is_watcher_restart(&message) => register_serial = tray.register(),
+            Kind::Signal => tray.on_signal(&message),
             Kind::Error
                 if message.reply_serial.is_some()
                     && message.reply_serial == register_serial
@@ -182,17 +207,27 @@ impl Tray {
     }
 
     fn menu(&self) -> menu::Item {
-        menu::build(&self.hub.status())
+        let mut tree = menu::build(&self.hub.status());
+        menu::add_setting(
+            &mut tree,
+            menu::check_item(
+                menu::TOGGLE_STARTUP,
+                "Start at login",
+                launcher::autostart_enabled(),
+            ),
+        );
+        tree
     }
 
     fn on_hub_event(&self, event: HubEvent) {
         match event {
             HubEvent::Changed => {}
-            HubEvent::Refused { origin } => self.notify(
+            HubEvent::Refused { origin } => self.send(
                 "Unrecognized extension blocked",
                 &format!(
-                    "{origin} tried to connect. If it's your Parousia build, allow it under Diagnostics in the Parousia menu, or run `Parousia-Desktop allow {origin}`."
+                    "{origin} tried to connect. If it's your Parousia build, press Allow, or allow it under Diagnostics in the Parousia menu, or run `Parousia-Desktop allow {origin}`."
                 ),
+                Some(&origin),
             ),
             HubEvent::ShowRequested => {
                 let status = self.hub.status();
@@ -231,26 +266,61 @@ impl Tray {
     }
 
     fn notify(&self, summary: &str, body: &str) {
-        let body = no_markup(body);
-        let hints = vec![("urgency", Value::Byte(1))];
+        self.send(summary, body, None);
+    }
+
+    /// `allow` adds an Allow button for that origin. Once the entry is
+    /// installed, the notification carries its icon and is grouped under it.
+    fn send(&self, summary: &str, body: &str, allow: Option<&str>) {
+        let installed = launcher::installed();
+        let mut hints = vec![("urgency", Value::Byte(1))];
+        if installed {
+            hints.push(("desktop-entry", Value::str(launcher::APP_ID)));
+        }
+        let actions = match allow {
+            Some(_) => vec![Value::str(alerts::ALLOW), Value::str("Allow")],
+            None => vec![],
+        };
         let mut call = Message::method_call(
-            "org.freedesktop.Notifications",
+            alerts::SERVER,
             "/org/freedesktop/Notifications",
-            "org.freedesktop.Notifications",
+            alerts::SERVER,
             "Notify",
             vec![
                 Value::str("Parousia Desktop"),
                 Value::U32(0),
-                Value::str(""),
+                Value::str(if installed { launcher::APP_ID } else { "" }),
                 Value::str(summary),
-                Value::Str(body),
-                Value::Array("s".into(), vec![]),
+                Value::Str(no_markup(body)),
+                Value::Array("s".into(), actions),
                 Value::dict(hints),
                 Value::I32(-1),
             ],
         );
-        call.flags |= dbus::NO_REPLY_EXPECTED;
-        let _ = self.bus.send(&call);
+        let Some(origin) = allow else {
+            call.flags |= dbus::NO_REPLY_EXPECTED;
+            let _ = self.bus.send(&call);
+            return;
+        };
+        // Held across the send, so the reply can't be read before it is expected.
+        let mut alerts = self.alerts.lock().unwrap_or_else(|p| p.into_inner());
+        if let Ok(serial) = self.bus.send(&call) {
+            alerts.waiting_for(serial, origin);
+        }
+    }
+
+    /// A press of an Allow button allows the origin its notification named.
+    fn on_signal(&self, signal: &Message) {
+        let origin = self
+            .alerts
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .signal(signal);
+        if let Some(origin) = origin
+            && let Err(err) = self.hub.allow(&origin)
+        {
+            self.notify("Couldn't allow that extension", &err);
+        }
     }
 
     fn reply(&self, call: &Message, body: Vec<Value>) {
@@ -499,6 +569,13 @@ impl Tray {
     }
 
     fn activate(&self, id: i32) -> Option<Action> {
+        if id == menu::TOGGLE_STARTUP {
+            if let Err(err) = launcher::set_autostart(!launcher::autostart_enabled()) {
+                self.notify("Couldn't change start at login", &err.to_string());
+            }
+            self.refresh();
+            return None;
+        }
         let action = menu::action_for(&self.hub.status(), id)?;
         match &action {
             Action::Allow(origin) => {
@@ -599,6 +676,29 @@ mod tests {
             "Running, 1 browser connected".into()
         ));
         assert_eq!(*kept.lock().unwrap(), "Running, 1 browser connected");
+    }
+
+    #[test]
+    fn the_startup_item_joins_the_settings_menu_and_clashes_with_nothing() {
+        let hub = crate::app::hub::tests::test_hub();
+        let mut tree = menu::build(&hub.status());
+        let before = tree.all().len();
+        menu::add_setting(
+            &mut tree,
+            menu::check_item(menu::TOGGLE_STARTUP, "Start at login", true),
+        );
+        assert_eq!(tree.all().len(), before + 1);
+        let item = tree.find(menu::TOGGLE_STARTUP).unwrap();
+        assert_eq!(item.checked, Some(true));
+        // It reaches the host as a check mark, and the shared menu knows nothing of it.
+        let props = render::properties(item, &[]);
+        let Value::Array(_, entries) = props else {
+            panic!()
+        };
+        assert!(entries.iter().any(
+            |entry| matches!(entry, Value::Entry(key, _) if **key == Value::str("toggle-type"))
+        ));
+        assert_eq!(menu::action_for(&hub.status(), menu::TOGGLE_STARTUP), None);
     }
 
     #[test]

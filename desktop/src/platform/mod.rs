@@ -17,7 +17,7 @@ mod unix;
 mod windows;
 
 #[cfg(target_os = "linux")]
-pub use linux::{VERIFIES_PEERS, listener_owner, loopback_owner, run_tray};
+pub use linux::{VERIFIES_PEERS, install, listener_owner, loopback_owner, run_tray, uninstall};
 #[cfg(all(unix, not(target_os = "linux")))]
 pub use macos::{VERIFIES_PEERS, listener_owner, loopback_owner, run_tray};
 #[cfg(unix)]
