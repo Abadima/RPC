@@ -16,3 +16,17 @@ rustflags = ["-C", "link-arg=-Wl,-z,pack-relative-relocs"]
 
 [target.aarch64-unknown-linux-musl]
 rustflags = ["-C", "link-arg=-Wl,-z,pack-relative-relocs"]
+
+# The release build, with the standard library rebuilt without its backtrace
+# symbolizer and with size-optimized algorithms (about a quarter smaller on
+# Linux). Panics, unwinding, and Drop cleanup are unchanged. Needs the rust-src
+# component and RUSTC_BOOTSTRAP=1 in the environment, which this file can't set:
+# `RUSTC_BOOTSTRAP=1 cargo small --target <triple>`, or `./build-small.sh`.
+[alias]
+small = [
+    "build",
+    "--release",
+    "--locked",
+    "-Zbuild-std=std,panic_unwind",
+    "-Zbuild-std-features=panic-unwind,backtrace-trace-only,optimize_for_size",
+]

@@ -99,14 +99,18 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+          components: rust-src
 
       - name: Test
         run: cargo test --locked --target ${{ matrix.target }}
         working-directory: desktop
 
+      # `cargo small` is in desktop/.cargo/config.toml; it rebuilds the standard library.
       - name: Build
-        run: cargo build --release --locked --target ${{ matrix.target }}
+        run: cargo small --target ${{ matrix.target }}
         working-directory: desktop
+        env:
+          RUSTC_BOOTSTRAP: "1"
 
       - name: Stage
         run: |
@@ -193,15 +197,19 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+          components: rust-src
 
       - name: Test
         if: matrix.runs
         run: cargo test --locked --target ${{ matrix.target }}
         working-directory: desktop
 
+      # `cargo small` is in desktop/.cargo/config.toml; it rebuilds the standard library.
       - name: Build
-        run: cargo build --release --locked --target ${{ matrix.target }}
+        run: cargo small --target ${{ matrix.target }}
         working-directory: desktop
+        env:
+          RUSTC_BOOTSTRAP: "1"
 
       - name: Stage
         run: |
