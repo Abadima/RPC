@@ -37,7 +37,14 @@ export type SettingValue = string | number | boolean;
 export type PageDataKind = "media" | "thumbnails" | "creatorIcons";
 export const PAGE_DATA_KINDS: readonly PageDataKind[] = ["media", "thumbnails", "creatorIcons"];
 
-/** One of an Activity's own settings, shown on its page in the dashboard. */
+/**
+ * How a player in an iframe is named in an Activity's `players`: the `source`,
+ * `channel` or `type` its messages carry. Only a few, so a page can't make the
+ * list a cost.
+ */
+export const PLAYER_SOURCE = /^[A-Za-z0-9][\w:.-]{0,39}$/;
+export const MAX_PLAYERS = 4;
+
 export interface ActivitySetting {
   id: string;
   title: string;
@@ -58,7 +65,6 @@ export interface ActivitySetting {
  */
 export type ActivitySource = "parousia" | "premid";
 
-/** What the dashboard's Activities page lists: one entry per registered Activity. */
 export interface ActivityInfo {
   id: string;
   name: string;
@@ -77,6 +83,12 @@ export interface ActivityInfo {
   settings?: ActivitySetting[];
   /** Page data it takes, beyond the URL and title. None: it reads only the URL and title. */
   data?: PageDataKind[];
+  /**
+   * With `media`: the players in an iframe it hears the clock from, by the
+   * `source`, `channel` or `type` their messages carry. Parousia names none itself, so a player
+   * only one site embeds is that site's Activity's to declare.
+   */
+  players?: string[];
   /**
    * The sites it reads pages on, as origin patterns. Turning it on asks for
    * access to them, and it runs only where that's granted. None: it reads

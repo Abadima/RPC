@@ -1,0 +1,17 @@
+[Application]
+name=dev.abadima.Parousia
+runtime=org.freedesktop.Platform/@ARCH@/26.08
+sdk=org.freedesktop.Sdk/@ARCH@/26.08
+command=Parousia-Desktop
+
+[Context]
+# The extensions connect to 127.0.0.1:57179, so the sandbox shares the host's loopback.
+shared=network;
+# Discord's socket: a Flatpak Discord keeps it in its own folder, a native one in the runtime directory.
+filesystems=xdg-run/app/com.discordapp.Discord:create;xdg-run/app/com.discordapp.DiscordCanary;xdg-run/discord-ipc-0;
+
+[Session Bus Policy]
+org.kde.StatusNotifierWatcher=talk
+org.freedesktop.Notifications=talk
+# The tray names itself after the process id, which is always 2 in a sandbox.
+org.kde.StatusNotifierItem-2-1=own

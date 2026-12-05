@@ -1,25 +1,22 @@
-//! Linux desktop integration over the session bus: a StatusNotifierItem
-//! (KDE Plasma, and GNOME with the AppIndicator extension) whose menu shows
-//! Desktop's status, connected browsers, diagnostics, recent
-//! events, and settings; and desktop notifications, which work with or
-//! without a tray host (plain GNOME included). The tray is optional: without
-//! a watcher the item just isn't shown, and everything is still reachable
-//! through notifications, the CLI, and Parousia's dashboard.
-//!
-//! Runs on the main thread, blocked reading the session bus: no timers, no
-//! polling. Hub changes arrive from other threads and are pushed out as
-//! `LayoutUpdated`/`NewToolTip` signals.
-//!
-//! Anything on the session bus runs as this user (out of scope); sandboxed
-//! Flatpak apps only reach the names their manifest grants.
+//! The Linux tray: a StatusNotifierItem (KDE Plasma; GNOME with AppIndicator) for
+//! Desktop's status, browsers, diagnostics, events, and settings, and desktop
+//! notifications, which work without a tray host. Runs on the main thread, blocked
+//! on the session bus (no timers or polling); Hub changes are pushed out as
+//! signals. Sandboxed Flatpak apps reach only the names their manifest grants.
 
+mod alerts;
 mod dbus;
+mod portal;
 mod render;
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
+use alerts::Alerts;
 use dbus::{Bus, Kind, Message, Value};
+use portal::{Outcome, Portal};
+
+use super::launcher;
 
 use crate::app::hub::{Hub, HubEvent};
 use crate::platform::TrayExit as Exit;
@@ -53,6 +50,11 @@ struct Tray {
     pixmaps: Value,
     /// The menu as last sent, to answer `AboutToShow` honestly.
     shown: Mutex<Option<menu::Item>>,
+    tooltip: Mutex<String>,
+    /// Notifications with an Allow button.
+    alerts: Mutex<Alerts>,
+    /// The request to the Background portal, in a Flatpak, for Start at login.
+    portal: Mutex<Portal>,
 }
 
 pub fn run(hub: Arc<Hub>) -> Exit {
@@ -67,6 +69,9 @@ pub fn run(hub: Arc<Hub>) -> Exit {
         revision: AtomicU32::new(1),
         pixmaps: pixmaps(),
         shown: Mutex::new(None),
+        tooltip: Mutex::new(String::new()),
+        alerts: Mutex::new(Alerts::default()),
+        portal: Mutex::new(Portal::default()),
     });
 
     // Hello has to be first; the rest can be pipelined behind it.
@@ -88,6 +93,28 @@ pub fn run(hub: Arc<Hub>) -> Exit {
                 "type='signal',sender='{BUS}',interface='{BUS}',member='NameOwnerChanged',arg0='{WATCHER}'"
             ))],
         ),
+        // Presses of a notification's Allow button, and its closing.
+        Message::method_call(
+            BUS,
+            "/org/freedesktop/DBus",
+            BUS,
+            "AddMatch",
+            vec![Value::Str(format!(
+                "type='signal',sender='{0}',interface='{0}'",
+                alerts::SERVER
+            ))],
+        ),
+        // The Background portal's answer to Start at login, in a Flatpak.
+        Message::method_call(
+            BUS,
+            "/org/freedesktop/DBus",
+            BUS,
+            "AddMatch",
+            vec![Value::Str(format!(
+                "type='signal',interface='{}',member='Response'",
+                portal::REQUEST
+            ))],
+        ),
     ];
     for message in &setup {
         if let Err(err) = tray.bus.send(message) {
@@ -104,6 +131,13 @@ pub fn run(hub: Arc<Hub>) -> Exit {
             Ok(message) => message,
             Err(err) => return Exit::Unavailable(format!("lost the session bus: {err}")),
         };
+        if matches!(message.kind, Kind::MethodReturn | Kind::Error) {
+            tray.alerts
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .answered(&message);
+            tray.autostart_answered(&message);
+        }
         match message.kind {
             Kind::MethodCall => {
                 if let Some(Action::Quit) = tray.handle_call(&message) {
@@ -111,6 +145,7 @@ pub fn run(hub: Arc<Hub>) -> Exit {
                 }
             }
             Kind::Signal if is_watcher_restart(&message) => register_serial = tray.register(),
+            Kind::Signal => tray.on_signal(&message),
             Kind::Error
                 if message.reply_serial.is_some()
                     && message.reply_serial == register_serial
@@ -132,8 +167,16 @@ fn no_markup(text: &str) -> String {
     text.replace('<', "‹").replace('>', "›")
 }
 
-/// `NameOwnerChanged(watcher, old, new)` with a new owner, from the bus: a
-/// tray host (re)started and needs to hear about us.
+fn replace_if_changed(kept: &Mutex<String>, next: String) -> bool {
+    let mut kept = kept.lock().unwrap_or_else(|p| p.into_inner());
+    if *kept == next {
+        return false;
+    }
+    *kept = next;
+    true
+}
+
+/// A tray host (re)started and needs to hear about us.
 fn is_watcher_restart(message: &Message) -> bool {
     message.sender.as_deref() == Some(BUS)
         && message.member.as_deref() == Some("NameOwnerChanged")
@@ -181,25 +224,37 @@ impl Tray {
     }
 
     fn menu(&self) -> menu::Item {
-        menu::build(&self.hub.status())
+        let mut tree = menu::build(&self.hub.status());
+        menu::add_setting(
+            &mut tree,
+            menu::check_item(
+                menu::TOGGLE_STARTUP,
+                "Start at login",
+                launcher::autostart_enabled(),
+            ),
+        );
+        tree
     }
 
     fn on_hub_event(&self, event: HubEvent) {
         match event {
             HubEvent::Changed => {}
-            HubEvent::Refused { origin } => self.notify(
+            HubEvent::Refused { origin } => self.send(
                 "Unrecognized extension blocked",
                 &format!(
-                    "{origin} tried to connect. If it's your Parousia build, allow it under Diagnostics in the Parousia menu, or run `Parousia-Desktop allow {origin}`."
+                    "{origin} tried to connect. If it's your Parousia build, press Allow, or allow it under Diagnostics in the Parousia menu, or run `{} allow {origin}`.",
+                    launcher::command()
                 ),
+                Some(&origin),
             ),
             HubEvent::ShowRequested => {
                 let status = self.hub.status();
                 self.notify(
                     "Parousia Desktop is running",
                     &format!(
-                        "{}. Status and settings: the Parousia extension's dashboard, the tray menu, or `Parousia-Desktop status`.",
-                        menu::status_line(&status)
+                        "{}. Status and settings: the Parousia extension's dashboard, the tray menu, or `{} status`.",
+                        menu::status_line(&status),
+                        launcher::command()
                     ),
                 );
             }
@@ -207,7 +262,6 @@ impl Tray {
         self.refresh();
     }
 
-    /// Tells hosts the menu and tooltip changed; they re-fetch what they show.
     fn refresh(&self) {
         let revision = self.revision.fetch_add(1, Ordering::Relaxed) + 1;
         let _ = self.bus.send(&Message::signal(
@@ -216,36 +270,138 @@ impl Tray {
             "LayoutUpdated",
             vec![Value::U32(revision), Value::I32(menu::ROOT)],
         ));
-        let _ = self.bus.send(&Message::signal(
-            ITEM_PATH,
-            ITEM_INTERFACE,
-            "NewToolTip",
-            vec![],
-        ));
+        if replace_if_changed(&self.tooltip, self.status_line()) {
+            let _ = self.bus.send(&Message::signal(
+                ITEM_PATH,
+                ITEM_INTERFACE,
+                "NewToolTip",
+                vec![],
+            ));
+        }
     }
 
-    /// Fire-and-forget desktop notification.
+    fn status_line(&self) -> String {
+        no_markup(&menu::status_line(&self.hub.status()))
+    }
+
     fn notify(&self, summary: &str, body: &str) {
-        let body = no_markup(body);
-        let hints = vec![("urgency", Value::Byte(1))];
+        self.send(summary, body, None);
+    }
+
+    /// `allow` adds an Allow button for that origin. Once the entry is
+    /// installed, the notification carries its icon and is grouped under it.
+    fn send(&self, summary: &str, body: &str, allow: Option<&str>) {
+        let entry = launcher::entry_id();
+        let mut hints = vec![("urgency", Value::Byte(1))];
+        if let Some(id) = &entry {
+            hints.push(("desktop-entry", Value::str(id)));
+        }
+        let actions = match allow {
+            Some(_) => vec![Value::str(alerts::ALLOW), Value::str("Allow")],
+            None => vec![],
+        };
         let mut call = Message::method_call(
-            "org.freedesktop.Notifications",
+            alerts::SERVER,
             "/org/freedesktop/Notifications",
-            "org.freedesktop.Notifications",
+            alerts::SERVER,
             "Notify",
             vec![
                 Value::str("Parousia Desktop"),
                 Value::U32(0),
-                Value::str(""),
+                Value::str(entry.as_deref().unwrap_or("")),
                 Value::str(summary),
-                Value::Str(body),
-                Value::Array("s".into(), vec![]),
+                Value::Str(no_markup(body)),
+                Value::Array("s".into(), actions),
                 Value::dict(hints),
                 Value::I32(-1),
             ],
         );
-        call.flags |= dbus::NO_REPLY_EXPECTED;
-        let _ = self.bus.send(&call);
+        let Some(origin) = allow else {
+            call.flags |= dbus::NO_REPLY_EXPECTED;
+            let _ = self.bus.send(&call);
+            return;
+        };
+        // Held across the send, so the reply can't be read before it is expected.
+        let mut alerts = self.alerts.lock().unwrap_or_else(|p| p.into_inner());
+        if let Ok(serial) = self.bus.send(&call) {
+            alerts.waiting_for(serial, origin);
+        }
+    }
+
+    /// Asks the Background portal to turn Start at login `on` or off. Its
+    /// answer comes later, as a signal.
+    fn request_autostart(&self, on: bool) {
+        // Held across the send, so the reply can't be read before it is expected.
+        let mut portal = self.portal.lock().unwrap_or_else(|p| p.into_inner());
+        if portal.busy() {
+            drop(portal);
+            self.notify(
+                "Start at login",
+                "Still waiting for your desktop's answer to the last request.",
+            );
+            return;
+        }
+        match self.bus.send(&portal::request(on)) {
+            Ok(serial) => portal.asked(serial, on),
+            Err(err) => {
+                drop(portal);
+                self.notify("Couldn't change start at login", &err.to_string());
+            }
+        }
+    }
+
+    /// The portal refused the request outright (no portal on this desktop).
+    fn autostart_answered(&self, reply: &Message) {
+        let problem = self
+            .portal
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .answered(reply);
+        if let Some(problem) = problem {
+            self.notify(
+                "Couldn't change start at login",
+                &format!("Your desktop's background portal said: {problem}"),
+            );
+        }
+    }
+
+    /// The portal's answer about Start at login.
+    fn on_autostart_outcome(&self, outcome: Outcome) {
+        match outcome {
+            Outcome::Set(on) => {
+                if let Err(err) = launcher::remember_flatpak_autostart(on) {
+                    self.notify("Couldn't remember start at login", &err.to_string());
+                }
+            }
+            Outcome::Refused => self.notify(
+                "Start at login wasn't changed",
+                "Your desktop didn't allow it.",
+            ),
+        }
+        self.refresh();
+    }
+
+    /// A press of an Allow button allows the origin its notification named.
+    fn on_signal(&self, signal: &Message) {
+        let outcome = self
+            .portal
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .response(signal);
+        if let Some(outcome) = outcome {
+            self.on_autostart_outcome(outcome);
+            return;
+        }
+        let origin = self
+            .alerts
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .signal(signal);
+        if let Some(origin) = origin
+            && let Err(err) = self.hub.allow(&origin)
+        {
+            self.notify("Couldn't allow that extension", &err);
+        }
     }
 
     fn reply(&self, call: &Message, body: Vec<Value>) {
@@ -326,7 +482,8 @@ impl Tray {
 
     fn item_properties(&self) -> Vec<(&'static str, Value)> {
         let no_pixmaps = Value::Array("(iiay)".into(), vec![]);
-        let status = no_markup(&menu::status_line(&self.hub.status()));
+        let status = self.status_line();
+        replace_if_changed(&self.tooltip, status.clone());
         vec![
             ("Category", Value::str("ApplicationStatus")),
             ("Id", Value::str("parousia-desktop")),
@@ -493,6 +650,18 @@ impl Tray {
     }
 
     fn activate(&self, id: i32) -> Option<Action> {
+        if id == menu::TOGGLE_STARTUP && launcher::flatpak_id().is_some() {
+            // The portal answers later; the menu is redrawn then.
+            self.request_autostart(!launcher::autostart_enabled());
+            return None;
+        }
+        if id == menu::TOGGLE_STARTUP {
+            if let Err(err) = launcher::set_autostart(!launcher::autostart_enabled()) {
+                self.notify("Couldn't change start at login", &err.to_string());
+            }
+            self.refresh();
+            return None;
+        }
         let action = menu::action_for(&self.hub.status(), id)?;
         match &action {
             Action::Allow(origin) => {
@@ -575,6 +744,47 @@ mod tests {
         assert_eq!(argb.len(), 32 * 32 * 4);
         let rgba = ICONS[0].1;
         assert_eq!(&argb[..4], &[rgba[3], rgba[0], rgba[1], rgba[2]]);
+    }
+
+    #[test]
+    fn only_a_changed_tooltip_is_signalled() {
+        let kept = Mutex::new(String::new());
+        assert!(replace_if_changed(
+            &kept,
+            "Sharing YouTube from Firefox".into()
+        ));
+        assert!(!replace_if_changed(
+            &kept,
+            "Sharing YouTube from Firefox".into()
+        ));
+        assert!(replace_if_changed(
+            &kept,
+            "Running, 1 browser connected".into()
+        ));
+        assert_eq!(*kept.lock().unwrap(), "Running, 1 browser connected");
+    }
+
+    #[test]
+    fn the_startup_item_joins_the_settings_menu_and_clashes_with_nothing() {
+        let hub = crate::app::hub::tests::test_hub();
+        let mut tree = menu::build(&hub.status());
+        let before = tree.all().len();
+        menu::add_setting(
+            &mut tree,
+            menu::check_item(menu::TOGGLE_STARTUP, "Start at login", true),
+        );
+        assert_eq!(tree.all().len(), before + 1);
+        let item = tree.find(menu::TOGGLE_STARTUP).unwrap();
+        assert_eq!(item.checked, Some(true));
+        // It reaches the host as a check mark, and the shared menu knows nothing of it.
+        let props = render::properties(item, &[]);
+        let Value::Array(_, entries) = props else {
+            panic!()
+        };
+        assert!(entries.iter().any(
+            |entry| matches!(entry, Value::Entry(key, _) if **key == Value::str("toggle-type"))
+        ));
+        assert_eq!(menu::action_for(&hub.status(), menu::TOGGLE_STARTUP), None);
     }
 
     #[test]

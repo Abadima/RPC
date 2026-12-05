@@ -1,4 +1,10 @@
-import { PAGE_DATA_KINDS, type PageDataKind, type SettingValue } from "../core/activity";
+import {
+  MAX_PLAYERS,
+  PAGE_DATA_KINDS,
+  PLAYER_SOURCE,
+  type PageDataKind,
+  type SettingValue,
+} from "../core/activity";
 import type { PageData, PageImage, PageMedia } from "../core/registry";
 import { parsePresenceData, type PresenceDataWire } from "../premid/presence-data";
 
@@ -194,16 +200,16 @@ export function parseToPage(value: unknown): ToPage | null {
   return null;
 }
 
-// Parousia's page-data collector (collector.ts), for native Activities.
-
 export type CollectorMessage =
   | { type: "hello"; activity: string }
   | { type: "data"; data: PageData };
 
 export type ToCollector =
-  /** What to read: the kinds its Activity declares, isn't denied, and has access for. */
-  | { type: "collect"; kinds: PageDataKind[] }
-  /** As for a page script (`ToPage`): keep reading while the tab is in the background. */
+  /**
+   * What to read: the kinds its Activity declares, isn't denied, and has
+   * access for; and, for `media`, the players in iframes it declares.
+   */
+  | { type: "collect"; kinds: PageDataKind[]; players?: string[] }
   | { type: "background"; on: boolean }
   | { type: "stop" };
 
@@ -220,7 +226,6 @@ const seconds = (value: unknown): number | undefined =>
 const unixMs = (value: unknown): number | undefined =>
   typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : undefined;
 
-/** Page data from a page, parsed and bounded. */
 export function parsePageData(value: unknown): PageData | null {
   if (!isObject(value)) return null;
   const data: PageData = {};
@@ -282,7 +287,19 @@ export function parseToCollector(value: unknown): ToCollector | null {
   }
   if (value.type === "collect" && Array.isArray(value.kinds)) {
     const kinds: readonly unknown[] = value.kinds;
-    return { type: "collect", kinds: PAGE_DATA_KINDS.filter((kind) => kinds.includes(kind)) };
+    const named: readonly unknown[] = Array.isArray(value.players) ? value.players : [];
+    const players = [
+      ...new Set(
+        named.filter(
+          (source): source is string => typeof source === "string" && PLAYER_SOURCE.test(source),
+        ),
+      ),
+    ].slice(0, MAX_PLAYERS);
+    return {
+      type: "collect",
+      kinds: PAGE_DATA_KINDS.filter((kind) => kinds.includes(kind)),
+      ...(players.length > 0 && { players }),
+    };
   }
   return null;
 }

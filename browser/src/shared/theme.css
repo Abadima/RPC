@@ -69,7 +69,6 @@
   --surface: #322928;
   --surface-raised: #3b3130;
   --field: #1f1a19;
-  /* What lines and washes are tinted with. */
   --ink: #e5ddd9;
 
   --text: #fbf9f8;
@@ -87,7 +86,6 @@
   --focus: #cdb2ac;
   /* Outlines that show where a field is: at least 3:1 against what's around them. */
   --control-line: #8a726d;
-  /* A light over the accent fill; none here. */
   --sheen: none;
 
   --good: #6b7b6e;
@@ -409,7 +407,7 @@ p {
   content: "";
   position: absolute;
   top: 0.2308rem;
-  left: 0.2308rem;
+  inset-inline-start: 0.2308rem;
   width: 1.0769rem;
   height: 1.0769rem;
   border-radius: 76.8462rem;
@@ -423,6 +421,9 @@ p {
 .switch:checked::after {
   background: var(--on-accent);
   transform: translateX(1.2308rem);
+}
+:root[dir="rtl"] .switch:checked::after {
+  transform: translateX(-1.2308rem);
 }
 .switch:disabled {
   cursor: not-allowed;
@@ -527,7 +528,7 @@ button.row:hover {
 button.row {
   width: 100%;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -919,7 +920,8 @@ label.setting {
 .select select {
   appearance: none;
   width: 100%;
-  padding: 0.5385rem 2.4615rem 0.5385rem 0.9231rem;
+  padding-block: 0.5385rem;
+  padding-inline: 0.9231rem 2.4615rem;
   border: 1px solid var(--control-line);
   border-radius: var(--radius-field);
   background: var(--field);
@@ -932,7 +934,7 @@ label.setting {
 }
 .select .icon {
   position: absolute;
-  right: 0.7692rem;
+  inset-inline-end: 0.7692rem;
   color: var(--text-muted);
   font-size: 0.8462rem;
   pointer-events: none;
@@ -1040,9 +1042,32 @@ label.setting {
   font-size: 0.9231rem;
 }
 
+/* Commands and addresses read left to right in any language. */
 code {
+  direction: ltr;
+  unicode-bidi: isolate;
   font-family: var(--mono);
   font-size: 0.92em;
+}
+
+/* Arrows that point somewhere (back, forward, out to a link) read the other way in a right-to-left page. */
+:root[dir="rtl"] .row-chevron .icon,
+:root[dir="rtl"] .back-link .icon,
+:root[dir="rtl"] #back-button .icon {
+  transform: scaleX(-1);
+}
+
+/* Activities write these in their own language, so each takes its own direction. Otherwise a
+   truncated English line in a right-to-left page loses its start, not its end. */
+.activity-link .row-title,
+.activity-link .row-subtitle,
+.presence-name,
+.presence-detail,
+.presence-state,
+.facts dd,
+[data-slot="name"],
+[data-slot="description"] {
+  unicode-bidi: plaintext;
 }
 
 /* Presence view (shared/presence-view.ts) */

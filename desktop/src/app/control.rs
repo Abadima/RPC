@@ -1,9 +1,7 @@
-//! Managing a running Desktop without a tray: status, settings, and which
-//! extension origins are allowed. The CLI sends these over the control
-//! socket (`platform/unix/control.rs`) or named pipe (`platform/windows/control.rs`),
-//! which only this user can reach; the
-//! console and the tray call `handle` in-process. Allowing an origin is only
-//! possible from here, never from a browser.
+//! Status, settings, and allowed origins for a running Desktop. The CLI sends them
+//! over the control socket or pipe, which only this user can reach; the console
+//! and tray call `handle` in-process. Origins are allowed only from here, never
+//! from a browser.
 
 use std::io::{self, Read, Write};
 
@@ -11,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::app::hub::{Hub, Setting, Status};
 use crate::link::session::MAX_MESSAGE_SIZE;
+use crate::platform;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "control", rename_all = "kebab-case", try_from = "RequestWire")]
@@ -29,7 +28,6 @@ pub enum ControlRequest {
     /// Point the user at the running Desktop (a notification, where there's
     /// a desktop session). Sent when Desktop is launched a second time.
     Show,
-    /// Debug logging for this run only (see `Hub::set_debug`).
     Debug {
         on: bool,
     },
@@ -258,9 +256,10 @@ pub fn describe(response: &ControlResponse) -> String {
         }
     }
     if !status.refused.is_empty() {
-        lines.push(
-            "Refused extensions (allow one with `Parousia-Desktop allow <origin>`):".to_string(),
-        );
+        lines.push(format!(
+            "Refused extensions (allow one with `{} allow <origin>`):",
+            platform::command()
+        ));
         for refused in &status.refused {
             lines.push(format!(
                 "  {} ({} time{}, last {})",

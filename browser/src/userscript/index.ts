@@ -6,6 +6,7 @@ import { createLogger } from "../core/logger";
 import { builtInActivities } from "../core/activities";
 import { PresenceRuntime } from "../core/runtime";
 import { connectionStatusLabel } from "../shared/connection-status";
+import { DISABLED_KEY, parseDisabled, switchCaption, toggled } from "./switches";
 
 const logger = createLogger("Parousia/userscript");
 
@@ -21,7 +22,11 @@ const connection = new DesktopConnection({
   version: USERSCRIPT_VERSION,
 });
 
-const runtime = new PresenceRuntime(builtInActivities());
+const registry = builtInActivities();
+const readDisabled = (): Set<string> => parseDisabled(GM_getValue(DISABLED_KEY, []));
+// Read again on every refresh, so a switch turned in another tab applies here too.
+let disabled = readDisabled();
+const runtime = new PresenceRuntime(registry, { usable: (info) => !disabled.has(info.id) });
 const controller = new PresenceController(runtime, connection);
 
 /**
@@ -57,12 +62,37 @@ GM_registerMenuCommand("Parousia Desktop status", () => {
   timeout = setTimeout(report, 10_000);
 });
 
+/**
+ * The page's Activity can be turned off here, which the manager remembers for
+ * every site and tab. Registering again under the same id replaces the entry
+ * (managers without ids list it twice), so it always says what a click does.
+ */
+let offered: string | null = null;
+function offerSwitch(url: URL): void {
+  const activity = registry.resolve(url);
+  if (!activity) return;
+  const { id, name } = activity.info;
+  const off = disabled.has(id);
+  if (offered === `${id}:${off}`) return;
+  offered = `${id}:${off}`;
+  GM_registerMenuCommand(
+    switchCaption(name, off),
+    () => {
+      GM_setValue(DISABLED_KEY, [...toggled(readDisabled(), id)]);
+      refresh();
+    },
+    { id: "parousia-activity" },
+  );
+}
+
 function refresh(): void {
+  disabled = readDisabled();
   if (document.hidden) {
     controller.clear();
     return;
   }
   const url = new URL(window.location.href);
+  offerSwitch(url);
   controller.update({ url, title: document.title });
   watchTitle(runtime.matches(url));
 }
@@ -80,6 +110,12 @@ function watchTitle(on: boolean): void {
     return;
   }
   if (titleObserver) return;
+  if (!document.head) {
+    // At document-start the parser hasn't made <head> yet. Once it has, the
+    // title it parsed is picked up and watched from then on.
+    document.addEventListener("DOMContentLoaded", refresh, { once: true });
+    return;
+  }
   let title = document.title;
   titleObserver = new MutationObserver(() => {
     if (document.title === title) return;

@@ -8,5 +8,6 @@
   "authors": [{ "name": "Test" }],
   "icon": "https://tunes.example/icon.png",
   "matches": ["https://tunes.example/listen*"],
-  "data": ["media", "thumbnails"]
+  "data": ["media", "thumbnails"],
+  "players": ["tunes-player"]
 }

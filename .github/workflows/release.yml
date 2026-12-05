@@ -64,6 +64,9 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       version: ${{ needs.verify.outputs.version }}
+      flatpak-updates: true
+    secrets:
+      flatpak_gpg_key: ${{ secrets.FLATPAK_GPG_KEY }}
 
   publish:
     name: Publish
@@ -96,10 +99,19 @@ jobs:
           name: release-assets
           path: release
 
+      # The signed repository the website serves at /flatpak/.
+      - name: Download the Flatpak repository
+        uses: actions/download-artifact@v8
+        with:
+          name: flatpak-repo
+          path: flatpak
+
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v4
         with:
-          subject-path: release/*
+          subject-path: |
+            release/*
+            flatpak/*
 
       - name: Create the release
         run: |
@@ -114,6 +126,7 @@ jobs:
           | `parousia-desktop-windows-aarch64.exe` | Parousia Desktop, Windows 11 on ARM64 |
           | `parousia-desktop-linux-x86_64` | Parousia Desktop, Linux on Intel or AMD (`chmod +x` it) |
           | `parousia-desktop-linux-aarch64` | Parousia Desktop, Linux on ARM64 (`chmod +x` it) |
+          | `parousia-desktop-linux-x86_64.flatpak`, `parousia-desktop-linux-aarch64.flatpak` | Parousia Desktop as a Flatpak (`flatpak install --user <file>`); it updates with `flatpak update` |
           | `parousia-desktop-notices.txt` | The licenses of the Rust crates inside Parousia Desktop |
           | `parousia-chromium.zip` | The extension for Chrome, Edge, and other Chromium browsers |
           | `parousia-firefox.zip` | The extension for Firefox |
@@ -132,8 +145,8 @@ jobs:
           # A release made by hand for this tag (a draft, or published with no files)
           # gets the files, the notes, and publishing; otherwise it's created here.
           if gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -Fxq "$TAG"; then
-            gh release upload "$TAG" release/* --clobber
+            gh release upload "$TAG" release/* flatpak/* --clobber
             gh release edit "$TAG" --title "Parousia $TAG" --notes-file notes.md --draft=false "${flags[@]}"
           else
-            gh release create "$TAG" release/* --verify-tag --title "Parousia $TAG" --notes-file notes.md "${flags[@]}"
+            gh release create "$TAG" release/* flatpak/* --verify-tag --title "Parousia $TAG" --notes-file notes.md "${flags[@]}"
           fi

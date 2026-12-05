@@ -1,6 +1,12 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { ActivitySetting, PageDataKind, SettingValue } from "../../src/core/activity";
+import {
+  MAX_PLAYERS,
+  PLAYER_SOURCE,
+  type ActivitySetting,
+  type PageDataKind,
+  type SettingValue,
+} from "../../src/core/activity";
 import { compileMatchPattern, patternHost } from "../../src/core/match-pattern";
 import type { ActivityManifest } from "../../src/activities/manifest";
 import { FOLDER_NAME, activityId, folderLetter, type WebsiteFolder } from "./discover";
@@ -20,9 +26,7 @@ import {
  * since the extension runs what it includes: any problem stops the build.
  */
 
-/** A checked native Activity: its manifest, and its module for the bundle. */
 export interface NativeFound {
-  /** Its website, as the folder's id: the same website in PreMiD's repository has the same one. */
   site: string;
   manifest: ActivityManifest;
   modulePath: string;
@@ -53,6 +57,7 @@ const METADATA_KEYS = new Set([
   "discordClientId",
   "icon",
   "data",
+  "players",
   "settings",
 ]);
 const SETTING_KEYS = new Set([
@@ -104,7 +109,6 @@ function parseSetting(value: unknown, problems: string[]): ActivitySetting | nul
   return setting;
 }
 
-/** metadata.json from `websites/<letter>/<folder>/`, as a manifest, or what's wrong with it. */
 export function parseNativeMetadata(
   value: unknown,
   folder: string,
@@ -125,6 +129,7 @@ export function parseNativeMetadata(
     discordClientId,
     icon,
     data,
+    players,
     settings,
   } = value;
   if (apiVersion !== 1) {
@@ -184,6 +189,20 @@ export function parseNativeMetadata(
       }
     }
   }
+  const sources: string[] = [];
+  if (players !== undefined) {
+    if (!kinds.includes("media")) {
+      problems.push("players are for the media page data: data must list media");
+    }
+    if (!Array.isArray(players) || players.length === 0 || players.length > MAX_PLAYERS) {
+      problems.push(`players must list 1 to ${MAX_PLAYERS} player sources`);
+    } else {
+      for (const source of players) {
+        if (typeof source === "string" && PLAYER_SOURCE.test(source)) sources.push(source);
+        else problems.push(`players: ${JSON.stringify(source)} isn't a player source`);
+      }
+    }
+  }
   const parsedSettings: ActivitySetting[] = [];
   if (settings !== undefined) {
     if (!Array.isArray(settings) || settings.length > LIMITS.settings) {
@@ -226,12 +245,12 @@ export function parseNativeMetadata(
     ...(typeof discordClientId === "string" && { discordClientId }),
     settings: parsedSettings,
     data: kinds,
+    players: sources,
     origins: patterns.map(patternOrigin),
   });
   return { manifest, problems };
 }
 
-/** A website's folder as a native Activity, or what's wrong with it. */
 export async function adaptNative(
   folder: WebsiteFolder,
 ): Promise<{ found?: NativeFound; problems: string[] }> {
