@@ -126,8 +126,23 @@ fn uninstall_autostart() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// A Flatpak brings its menu entry and icon, and its own directories are the
+/// sandbox's, so what these commands write would never be seen.
+#[cfg(target_os = "linux")]
+fn in_flatpak(what: &str) -> Option<ExitCode> {
+    platform::flatpak_id().map(|id| {
+        eprintln!(
+            "parousia-desktop: {what} isn't needed in a Flatpak: {id} comes with its own menu entry and icon"
+        );
+        ExitCode::FAILURE
+    })
+}
+
 #[cfg(target_os = "linux")]
 fn install(autostart: bool) -> ExitCode {
+    if let Some(code) = in_flatpak("--install") {
+        return code;
+    }
     let exe = match std::env::current_exe() {
         Ok(exe) => exe,
         Err(err) => return fail(format!("can't tell where Desktop is: {err}")),
@@ -149,6 +164,9 @@ fn install(autostart: bool) -> ExitCode {
 
 #[cfg(target_os = "linux")]
 fn uninstall() -> ExitCode {
+    if let Some(code) = in_flatpak("--uninstall") {
+        return code;
+    }
     match platform::uninstall() {
         Ok(removed) if removed.is_empty() => println!("There was nothing to remove."),
         Ok(removed) => {
@@ -255,7 +273,8 @@ fn run_desktop(with_tray: bool, debug: bool) -> ExitCode {
         match platform::run_tray(Arc::clone(&hub)) {
             Some(TrayExit::Quit) => quit(),
             Some(TrayExit::Unavailable(reason)) if hub.debug() => eprintln!(
-                "parousia-desktop: no tray ({reason}); still running. Use `Parousia-Desktop status`."
+                "parousia-desktop: no tray ({reason}); still running. Use `{} status`.",
+                platform::command()
             ),
             Some(TrayExit::Unavailable(_)) | None => {}
         }

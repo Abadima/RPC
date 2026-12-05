@@ -17,6 +17,7 @@ use crate::adapters::{AdapterStatus, PlatformAdapter, Platforms, Reporter};
 use crate::app::config::Settings;
 use crate::app::presence::{Activity, Presence, display_text};
 use crate::link::identity::{self, ClientKind, Origin, Peer};
+use crate::platform;
 
 const MAX_EVENTS: usize = 20;
 const MAX_REFUSED: usize = 8;
@@ -242,7 +243,8 @@ impl Hub {
                 if first {
                     if debug {
                         println!(
-                            "parousia-desktop: refused {origin}: not an allowed Parousia build (`Parousia-Desktop allow {origin}` if it is)"
+                            "parousia-desktop: refused {origin}: not an allowed Parousia build (`{} allow {origin}` if it is)",
+                            platform::command()
                         );
                     }
                     self.notify(HubEvent::Refused {

@@ -17,7 +17,10 @@ mod unix;
 mod windows;
 
 #[cfg(target_os = "linux")]
-pub use linux::{VERIFIES_PEERS, install, listener_owner, loopback_owner, run_tray, uninstall};
+pub use linux::{
+    VERIFIES_PEERS, command, flatpak_id, install, listener_owner, loopback_owner, run_tray,
+    uninstall,
+};
 #[cfg(all(unix, not(target_os = "linux")))]
 pub use macos::{VERIFIES_PEERS, listener_owner, loopback_owner, run_tray};
 #[cfg(unix)]
@@ -29,6 +32,12 @@ pub use windows::{
     VERIFIES_PEERS, alert, attach_parent_console, control, discord, fs, listener_owner,
     loopback_owner, run_tray, unregister_startup,
 };
+
+/// What a terminal runs for one of Desktop's commands (`Parousia-Desktop allow …`).
+#[cfg(not(target_os = "linux"))]
+pub fn command() -> String {
+    "Parousia-Desktop".to_string()
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(

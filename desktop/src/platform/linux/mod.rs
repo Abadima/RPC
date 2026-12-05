@@ -9,7 +9,7 @@ use crate::app::hub::Hub;
 
 use super::TrayExit;
 
-pub use launcher::{install, uninstall};
+pub use launcher::{command, flatpak_id, install, uninstall};
 pub use peer::{listener_owner, loopback_owner};
 
 /// Linux can tell which OS user a loopback connection comes from, so a

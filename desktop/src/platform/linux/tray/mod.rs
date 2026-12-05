@@ -6,6 +6,7 @@
 
 mod alerts;
 mod dbus;
+mod portal;
 mod render;
 
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -13,6 +14,7 @@ use std::sync::{Arc, Mutex};
 
 use alerts::Alerts;
 use dbus::{Bus, Kind, Message, Value};
+use portal::{Outcome, Portal};
 
 use super::launcher;
 
@@ -51,6 +53,8 @@ struct Tray {
     tooltip: Mutex<String>,
     /// Notifications with an Allow button.
     alerts: Mutex<Alerts>,
+    /// The request to the Background portal, in a Flatpak, for Start at login.
+    portal: Mutex<Portal>,
 }
 
 pub fn run(hub: Arc<Hub>) -> Exit {
@@ -67,6 +71,7 @@ pub fn run(hub: Arc<Hub>) -> Exit {
         shown: Mutex::new(None),
         tooltip: Mutex::new(String::new()),
         alerts: Mutex::new(Alerts::default()),
+        portal: Mutex::new(Portal::default()),
     });
 
     // Hello has to be first; the rest can be pipelined behind it.
@@ -99,6 +104,17 @@ pub fn run(hub: Arc<Hub>) -> Exit {
                 alerts::SERVER
             ))],
         ),
+        // The Background portal's answer to Start at login, in a Flatpak.
+        Message::method_call(
+            BUS,
+            "/org/freedesktop/DBus",
+            BUS,
+            "AddMatch",
+            vec![Value::Str(format!(
+                "type='signal',interface='{}',member='Response'",
+                portal::REQUEST
+            ))],
+        ),
     ];
     for message in &setup {
         if let Err(err) = tray.bus.send(message) {
@@ -120,6 +136,7 @@ pub fn run(hub: Arc<Hub>) -> Exit {
                 .lock()
                 .unwrap_or_else(|p| p.into_inner())
                 .answered(&message);
+            tray.autostart_answered(&message);
         }
         match message.kind {
             Kind::MethodCall => {
@@ -225,7 +242,8 @@ impl Tray {
             HubEvent::Refused { origin } => self.send(
                 "Unrecognized extension blocked",
                 &format!(
-                    "{origin} tried to connect. If it's your Parousia build, press Allow, or allow it under Diagnostics in the Parousia menu, or run `Parousia-Desktop allow {origin}`."
+                    "{origin} tried to connect. If it's your Parousia build, press Allow, or allow it under Diagnostics in the Parousia menu, or run `{} allow {origin}`.",
+                    launcher::command()
                 ),
                 Some(&origin),
             ),
@@ -234,8 +252,9 @@ impl Tray {
                 self.notify(
                     "Parousia Desktop is running",
                     &format!(
-                        "{}. Status and settings: the Parousia extension's dashboard, the tray menu, or `Parousia-Desktop status`.",
-                        menu::status_line(&status)
+                        "{}. Status and settings: the Parousia extension's dashboard, the tray menu, or `{} status`.",
+                        menu::status_line(&status),
+                        launcher::command()
                     ),
                 );
             }
@@ -272,10 +291,10 @@ impl Tray {
     /// `allow` adds an Allow button for that origin. Once the entry is
     /// installed, the notification carries its icon and is grouped under it.
     fn send(&self, summary: &str, body: &str, allow: Option<&str>) {
-        let installed = launcher::installed();
+        let entry = launcher::entry_id();
         let mut hints = vec![("urgency", Value::Byte(1))];
-        if installed {
-            hints.push(("desktop-entry", Value::str(launcher::APP_ID)));
+        if let Some(id) = &entry {
+            hints.push(("desktop-entry", Value::str(id)));
         }
         let actions = match allow {
             Some(_) => vec![Value::str(alerts::ALLOW), Value::str("Allow")],
@@ -289,7 +308,7 @@ impl Tray {
             vec![
                 Value::str("Parousia Desktop"),
                 Value::U32(0),
-                Value::str(if installed { launcher::APP_ID } else { "" }),
+                Value::str(entry.as_deref().unwrap_or("")),
                 Value::str(summary),
                 Value::Str(no_markup(body)),
                 Value::Array("s".into(), actions),
@@ -309,8 +328,70 @@ impl Tray {
         }
     }
 
+    /// Asks the Background portal to turn Start at login `on` or off. Its
+    /// answer comes later, as a signal.
+    fn request_autostart(&self, on: bool) {
+        // Held across the send, so the reply can't be read before it is expected.
+        let mut portal = self.portal.lock().unwrap_or_else(|p| p.into_inner());
+        if portal.busy() {
+            drop(portal);
+            self.notify(
+                "Start at login",
+                "Still waiting for your desktop's answer to the last request.",
+            );
+            return;
+        }
+        match self.bus.send(&portal::request(on)) {
+            Ok(serial) => portal.asked(serial, on),
+            Err(err) => {
+                drop(portal);
+                self.notify("Couldn't change start at login", &err.to_string());
+            }
+        }
+    }
+
+    /// The portal refused the request outright (no portal on this desktop).
+    fn autostart_answered(&self, reply: &Message) {
+        let problem = self
+            .portal
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .answered(reply);
+        if let Some(problem) = problem {
+            self.notify(
+                "Couldn't change start at login",
+                &format!("Your desktop's background portal said: {problem}"),
+            );
+        }
+    }
+
+    /// The portal's answer about Start at login.
+    fn on_autostart_outcome(&self, outcome: Outcome) {
+        match outcome {
+            Outcome::Set(on) => {
+                if let Err(err) = launcher::remember_flatpak_autostart(on) {
+                    self.notify("Couldn't remember start at login", &err.to_string());
+                }
+            }
+            Outcome::Refused => self.notify(
+                "Start at login wasn't changed",
+                "Your desktop didn't allow it.",
+            ),
+        }
+        self.refresh();
+    }
+
     /// A press of an Allow button allows the origin its notification named.
     fn on_signal(&self, signal: &Message) {
+        let outcome = self
+            .portal
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .response(signal);
+        if let Some(outcome) = outcome {
+            self.on_autostart_outcome(outcome);
+            return;
+        }
         let origin = self
             .alerts
             .lock()
@@ -569,6 +650,11 @@ impl Tray {
     }
 
     fn activate(&self, id: i32) -> Option<Action> {
+        if id == menu::TOGGLE_STARTUP && launcher::flatpak_id().is_some() {
+            // The portal answers later; the menu is redrawn then.
+            self.request_autostart(!launcher::autostart_enabled());
+            return None;
+        }
         if id == menu::TOGGLE_STARTUP {
             if let Err(err) = launcher::set_autostart(!launcher::autostart_enabled()) {
                 self.notify("Couldn't change start at login", &err.to_string());

@@ -65,9 +65,75 @@ pub fn installed() -> bool {
     Dirs::user().is_ok_and(|dirs| dirs.menu_entry().exists())
 }
 
-/// Whether Desktop starts at login: its autostart entry is there and nobody disabled it.
+/// The Flatpak app id when Desktop runs in that sandbox, which sets
+/// `FLATPAK_ID`. Its package brings its own menu entry and icon, and its
+/// directories belong to the sandbox, so `install` and Start at login have
+/// nothing to do there.
+pub fn flatpak_id() -> Option<String> {
+    flatpak_id_from(|name| std::env::var(name).ok())
+}
+
+fn flatpak_id_from(var: impl Fn(&str) -> Option<String>) -> Option<String> {
+    var("FLATPAK_ID").filter(|id| {
+        // It ends up in commands people copy and in notification hints.
+        !id.is_empty()
+            && id.len() <= 255
+            && id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+    })
+}
+
+/// What a terminal runs for one of Desktop's commands: from a sandbox, the
+/// package's own way in.
+pub fn command() -> String {
+    command_for(flatpak_id().as_deref())
+}
+
+fn command_for(flatpak: Option<&str>) -> String {
+    match flatpak {
+        Some(id) => format!("flatpak run --command=Parousia-Desktop {id}"),
+        None => "Parousia-Desktop".to_string(),
+    }
+}
+
+/// The name of Desktop's menu entry and icon, when it has them: a Flatpak's
+/// own id, or the entry `install` wrote.
+pub fn entry_id() -> Option<String> {
+    flatpak_id().or_else(|| installed().then(|| APP_ID.to_string()))
+}
+
+/// Whether Desktop starts at login: its autostart entry is there and nobody
+/// disabled it. A Flatpak can't read the entry its portal wrote, so it goes by
+/// what the portal last said.
 pub fn autostart_enabled() -> bool {
+    if flatpak_id().is_some() {
+        return flatpak_marker().is_ok_and(|marker| marker.exists());
+    }
     Dirs::user().is_ok_and(|dirs| autostart_enabled_in(&dirs))
+}
+
+/// The file whose presence is what a Flatpak's portal last said about Start at login.
+fn flatpak_marker() -> io::Result<PathBuf> {
+    Ok(crate::app::config::AppPaths::locate()?
+        .data_dir
+        .join("start-at-login"))
+}
+
+/// Keeps the portal's answer: Start at login is on, or off.
+pub fn remember_flatpak_autostart(on: bool) -> io::Result<()> {
+    remember_at(&flatpak_marker()?, on)
+}
+
+fn remember_at(marker: &Path, on: bool) -> io::Result<()> {
+    if on {
+        if let Some(dir) = marker.parent() {
+            fs::create_dir_all(dir)?;
+        }
+        fs::write(marker, b"")
+    } else {
+        remove(marker).map(|_| ())
+    }
 }
 
 /// Turns Start at login on (writing the menu entry and icon too, which the
@@ -309,5 +375,45 @@ mod tests {
         assert!(entry(Path::new("relative/Parousia-Desktop")).is_err());
         assert!(entry(Path::new("/tmp/a\nExec=evil")).is_err());
         assert!(entry(Path::new("/definitely/not/here/Parousia-Desktop")).is_err());
+    }
+
+    #[test]
+    fn a_flatpak_is_known_by_its_id_and_nothing_else_passes() {
+        let env = |value: &'static str| {
+            move |name: &str| (name == "FLATPAK_ID").then(|| value.to_string())
+        };
+        assert_eq!(
+            flatpak_id_from(env("dev.abadima.Parousia")).as_deref(),
+            Some("dev.abadima.Parousia")
+        );
+        for bad in ["", "a b", "a;b", "$(x)", "a\nb", &"a".repeat(256)] {
+            let bad = bad.to_string();
+            assert_eq!(
+                flatpak_id_from(|name| (name == "FLATPAK_ID").then(|| bad.clone())),
+                None,
+                "{bad:?}"
+            );
+        }
+        assert_eq!(flatpak_id_from(|_| None), None);
+    }
+
+    #[test]
+    fn commands_run_through_flatpak_in_a_sandbox() {
+        assert_eq!(command_for(None), "Parousia-Desktop");
+        assert_eq!(
+            command_for(Some("dev.abadima.Parousia")),
+            "flatpak run --command=Parousia-Desktop dev.abadima.Parousia"
+        );
+    }
+
+    #[test]
+    fn a_flatpak_remembers_what_its_portal_said() {
+        let marker = temp_dir("marker").join("data/start-at-login");
+        remember_at(&marker, true).unwrap();
+        assert!(marker.exists());
+        remember_at(&marker, true).unwrap();
+        remember_at(&marker, false).unwrap();
+        assert!(!marker.exists());
+        remember_at(&marker, false).unwrap();
     }
 }

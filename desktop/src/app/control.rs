@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::app::hub::{Hub, Setting, Status};
 use crate::link::session::MAX_MESSAGE_SIZE;
+use crate::platform;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "control", rename_all = "kebab-case", try_from = "RequestWire")]
@@ -255,9 +256,10 @@ pub fn describe(response: &ControlResponse) -> String {
         }
     }
     if !status.refused.is_empty() {
-        lines.push(
-            "Refused extensions (allow one with `Parousia-Desktop allow <origin>`):".to_string(),
-        );
+        lines.push(format!(
+            "Refused extensions (allow one with `{} allow <origin>`):",
+            platform::command()
+        ));
         for refused in &status.refused {
             lines.push(format!(
                 "  {} ({} time{}, last {})",
