@@ -20,6 +20,8 @@ const bundle = (async () => {
 
 const GLOBALS = [
   "GM_registerMenuCommand",
+  "GM_getValue",
+  "GM_setValue",
   "document",
   "window",
   "WebSocket",
@@ -43,6 +45,8 @@ async function runBundle(): Promise<{
   const scope = globalThis as Record<string, unknown>;
   const saved = new Map(GLOBALS.map((key) => [key, scope[key]]));
   scope.GM_registerMenuCommand = (caption: string) => commands.push(caption);
+  scope.GM_getValue = (_key: string, fallback: unknown) => fallback;
+  scope.GM_setValue = () => {};
   scope.chrome = undefined;
   scope.WebSocket = class {
     constructor(url: string) {
@@ -129,7 +133,15 @@ describe("userscript on a page an Activity looks at", () => {
       const page = { hidden: false, title: "", head: null as unknown };
       const scope = globalThis as Record<string, unknown>;
       const saved = new Map(GLOBALS.map((key) => [key, scope[key]]));
-      scope.GM_registerMenuCommand = () => {};
+      const entries: { caption: string; click: () => void; id: unknown }[] = [];
+      const stored = new Map<string, unknown>();
+      scope.GM_registerMenuCommand = (
+        caption: string,
+        click: () => void,
+        options?: { id?: string },
+      ) => entries.push({ caption, click, id: options?.id });
+      scope.GM_getValue = (key: string, fallback: unknown) => stored.get(key) ?? fallback;
+      scope.GM_setValue = (key: string, value: unknown) => stored.set(key, value);
       scope.chrome = undefined;
       scope.WebSocket = class {
         send(): void {}
@@ -161,6 +173,19 @@ describe("userscript on a page an Activity looks at", () => {
         Object.assign(scope.document as object, { head, title: "Example - Watch" });
         listeners.get("DOMContentLoaded")?.();
         expect(observed).toEqual([head]);
+
+        // The page's Activity can be turned off from the manager's menu, and back on.
+        const switches = () => entries.filter((entry) => entry.caption.startsWith("Parousia: "));
+        expect(switches().map((entry) => entry.caption)).toEqual(["Parousia: turn off Example"]);
+        switches()[0]!.click();
+        expect(stored.get("disabled")).toEqual(["example"]);
+        expect(switches().map((entry) => entry.caption)).toEqual([
+          "Parousia: turn off Example",
+          "Parousia: turn on Example",
+        ]);
+        expect(switches()[1]!.id).toBe(switches()[0]!.id);
+        switches()[1]!.click();
+        expect(stored.get("disabled")).toEqual([]);
         windowListeners.get("pagehide")?.();
       } finally {
         for (const [key, value] of saved) scope[key] = value;

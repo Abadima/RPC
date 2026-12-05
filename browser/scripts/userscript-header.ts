@@ -28,6 +28,8 @@ export function userscriptHeader({ version, description }: HeaderSource): string
     "// @inject-into  content",
     "// @sandbox      DOM",
     "// @grant        GM_registerMenuCommand",
+    "// @grant        GM_getValue",
+    "// @grant        GM_setValue",
     "// ==/UserScript==",
     "",
   ].join("\n");

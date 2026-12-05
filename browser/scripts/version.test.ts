@@ -63,6 +63,11 @@ describe("the extension's version", () => {
     const header = userscriptHeader({ version, description });
     expect(header).toContain(`\n// @version      ${version}\n`);
     expect(header).toContain(`\n// @description  ${description}\n`);
+    expect(header.match(/^\/\/ @grant .*$/gm)).toEqual([
+      "// @grant        GM_registerMenuCommand",
+      "// @grant        GM_getValue",
+      "// @grant        GM_setValue",
+    ]);
     expect(header.startsWith("// ==UserScript==\n")).toBe(true);
     expect(header.endsWith("// ==/UserScript==\n")).toBe(true);
   });
