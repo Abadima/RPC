@@ -6,17 +6,17 @@ This release includes the browser extension and userscript **1.3.0**, alongside 
 
 ### ✨ New Features
 
-- **More Languages:** The popup and dashboard now come in 24 languages, including Spanish (Spain, Latin America) and Portuguese (Brazil, Portugal). **Automatic** follows your browser's language and region. Thanks to t07bon (Polish), lakapsiz (Turkish), and LinnVendues (Russian) for their translations; see [CONTRIBUTORS.md](https://github.com/Abadima/RPC/blob/main/CONTRIBUTORS.md).
+- **More Languages:** The popup and dashboard now available in 24 languages, including Spanish (Spain, Latin America) and Portuguese (Brazil, Portugal). **Automatic** follows your browser's language and region. Thanks to t07bon (Polish), lakapsiz (Turkish), and LinnVendues (Russian) for their translations; see [CONTRIBUTORS.md](https://github.com/Abadima/RPC/blob/main/CONTRIBUTORS.md).
 - **Translated Store Listings:** Chrome Web Store and Firefox Add-ons text is written for 25 languages, in `browser/store/`.
 - **Right-to-Left Layout:** Arabic and Persian now read right to left, with the sidebar, arrows, and switches mirrored.
-- **App Menu and Start at Login on Linux (Desktop 1.3.0):** `Parousia-Desktop --install` adds Desktop to your app menu with its icon, and the tray's Start at login starts it with your session. `--uninstall` removes both. Notifications then carry the icon, and the "Unrecognized extension blocked" one has an Allow button.
+- **App Menu and Start at Login on Linux (Desktop 1.3.0):** `Parousia-Desktop --install` adds Desktop to your app menu with its icon, and the tray's Start at login starts it with your session. `--uninstall` removes both. Notifications now display the app icon, and the "Unrecognized extension blocked" one has an Allow button.
 
 ### 🛡️ Stability & Privacy
 
 - **Settings Load First:** The extension no longer shares a presence with default settings before yours have loaded, which could expose media details or page data you had turned off.
 - **Steadier Presence:** Pages that change constantly (a ticking title, for example) no longer make Desktop drop the connection for about 10 seconds. Updates are now paced to Desktop's limits.
 - **Userscript Page Titles:** Activities that read the tab title (GAM.ONL, Fluxer) now follow it as it changes.
-- **Safer Activities:** Builds use only reviewed, pinned sources and can't read outside their own folder. PreMiD Activities with URL patterns that could stall on a crafted address are refused (none today). Page data requests can't run text as code in the page, and a page flooding the extension with messages has the excess dropped.
+- **Safer Activities:** Activities are built from reviewed, pinned sources and restricted to their own folders. Unsafe URL patterns that could freeze the extension are rejected. Page data is handled as data, never executable code, and excessive messages are dropped. Embedded video support must now be explicitly requested by each Activity rather than handled by the core.
 - **Sturdier Desktop (1.3.0):** Desktop keeps serving if the system refuses a thread for one connection. Text chosen by a page can no longer inject line breaks or invisible direction marks into terminal output, the tray, or notifications.
 - **Windows Exe Metadata (1.3.0):** The exe now carries a name, version, company, and icon, improving how Windows and security tools identify it.
 - **Linux Package Note (1.3.0):** The binary now names Desktop and its version in a `.note.package`, which `readelf -n` and crash reports show.
