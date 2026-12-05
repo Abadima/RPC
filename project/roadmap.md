@@ -16,6 +16,8 @@ This roadmap tracks remaining milestones. See `project/architecture.md` for arch
 - [ ] Windows: restart the real Discord app while Desktop shows an Activity (a restart is checked against real named pipes and a stand-in Discord, and `discord:verify` against the real app, but quitting the real app wasn't forced on a machine in use)
 - [ ] Windows: check the balloon notifications (a blocked extension, a second launch) by script; they're built, but Windows 11 shows them as toasts that UI Automation can't read reliably
 - [ ] Windows on ARM64: built and linted for `aarch64-pc-windows-msvc`, never run (no ARM device)
+- [ ] Flatpak, on real setups: a presence reaching a real Discord from the sandbox (Flatpak Discord, and a native one through `discord-ipc-0`), a real browser connecting to the sandboxed Desktop, the Start at login prompt on GNOME and other desktops, the Allow button in notifications, and `flatpak update` from the website's repository once 1.3.0 is published
+- [ ] AppImage: not planned while the Flatpak covers packaged Linux installs; revisit only if it falls short
 - [ ] macOS tray and OS-user connection checks
 - [ ] Start at login on macOS (a login item), and extension installation assistance (Windows and Linux have Start at login in the tray menu)
 - [ ] macOS: run the native-system checks on a Mac. The control socket and its lock, and Discord's socket with the kernel's check of who listens on it (`getpeereid`), are Linux's code, reviewed and tested there (`project/threat-model.md`), and build and lint for `aarch64-apple-darwin`, but have never run on one
@@ -41,7 +43,7 @@ This roadmap tracks remaining milestones. See `project/architecture.md` for arch
 - [ ] Complete Firefox per-install origin handling
 - [x] Firefox listing approved on AMO
 - [x] Chrome Web Store listing approved
-- [ ] Code-sign Windows binaries
+- [ ] Code-sign Windows binaries: apply to SignPath Foundation, and add the website's "Code signing policy" page it asks for
 - [ ] Add macOS builds
 - [ ] Complete final security, privacy, permission, dependency, performance, and cross-platform compatibility audits
 
