@@ -10,6 +10,7 @@ This release includes the browser extension and userscript **1.3.0**, alongside 
 - **Translated Store Listings:** Chrome Web Store and Firefox Add-ons text is written for 25 languages, in `browser/store/`.
 - **Right-to-Left Layout:** Arabic and Persian now read right to left, with the sidebar, arrows, and switches mirrored.
 - **App Menu and Start at Login on Linux (Desktop 1.3.0):** `Parousia-Desktop --install` adds Desktop to your app menu with its icon, and the tray's Start at login starts it with your session. `--uninstall` removes both. Notifications now display the app icon, and the "Unrecognized extension blocked" one has an Allow button.
+- **Flatpak (Desktop 1.3.0):** Each release has a `.flatpak` for x86_64 and aarch64 that runs Desktop sandboxed with access to Discord, the tray, and notifications. Install it from `parousia.abadima.dev/flatpak` or from the file, and `flatpak update` brings new releases from a signed repository. Start at login goes through your desktop's background portal. See `desktop/README.md`.
 
 ### 🛡️ Stability & Privacy
 

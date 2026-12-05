@@ -48,13 +48,29 @@ A release is a version tag on `main`; `.github/workflows/release.yml` does the r
 2. Merge to `main`, then tag and push: `git tag v1.2.3 && git push origin v1.2.3`. A tag with a suffix (`v1.2.3-rc.1`) is published as a pre-release.
 3. To try the whole pipeline first, run "Release" by hand from the Actions tab on any branch. It builds and checks everything, keeps the files as a workflow artifact, and publishes nothing.
 
-| File                                                                          | What it is                                                        |
-| ----------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `parousia-desktop-windows-x86_64.exe`, `parousia-desktop-windows-aarch64.exe` | Parousia Desktop for Windows; only Windows' own DLLs needed       |
-| `parousia-desktop-linux-x86_64`, `parousia-desktop-linux-aarch64`             | Parousia Desktop for Linux; static (musl), so no libraries needed |
-| `parousia-chromium.zip`, `parousia-firefox.zip`                               | The browser extension                                             |
-| `parousia.user.js`, `parousia.user.js.gz`                                     | The userscript, and the same file gzipped                         |
-| `SHA256SUMS`                                                                  | Checksums of all of the above                                     |
+| File                                                                              | What it is                                                        |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `parousia-desktop-windows-x86_64.exe`, `parousia-desktop-windows-aarch64.exe`     | Parousia Desktop for Windows; only Windows' own DLLs needed       |
+| `parousia-desktop-linux-x86_64`, `parousia-desktop-linux-aarch64`                 | Parousia Desktop for Linux; static (musl), so no libraries needed |
+| `parousia-desktop-linux-x86_64.flatpak`, `parousia-desktop-linux-aarch64.flatpak` | The same Desktop as a Flatpak bundle (`desktop/flatpak/`)         |
+| `parousia-flatpak-repo.tar`                                                       | The Flatpak update repository, for the website to serve           |
+| `parousia-chromium.zip`, `parousia-firefox.zip`                                   | The browser extension                                             |
+| `parousia.user.js`, `parousia.user.js.gz`                                         | The userscript, and the same file gzipped                         |
+| `SHA256SUMS`                                                                      | Checksums of all of the above                                     |
+
+### Flatpak updates
+
+Flatpak installs follow an OSTree repository at `https://parousia.abadima.dev/flatpak/` (`desktop/flatpak/repo-url`). A release builds it, signed, into `parousia-flatpak-repo.tar`; the website's own deploy workflow takes the latest release's copy into `public/flatpak/`, so a release shows up there at the website's next deploy (it runs daily, or run it by hand). Nightly bundles don't follow it.
+
+The signing key is made once and never shared:
+
+```bash
+gpg --batch --passphrase '' --quick-generate-key "Parousia Flatpak" ed25519 sign never
+gpg --export <fingerprint> > desktop/flatpak/parousia.gpg                       # commit this
+gpg --export-secret-keys --armor <fingerprint> | gh secret set FLATPAK_GPG_KEY   # then keep a backup offline
+```
+
+Losing the key means a new `parousia.gpg` and everyone reinstalling, since installed copies trust only the old one; a leaked key lets whoever has it publish updates, so revoke by replacing it the same way. The Release workflow fails if `FLATPAK_GPG_KEY` is missing or isn't the key in `parousia.gpg`, including a by-hand run from a branch, which signs too and publishes nothing.
 
 The Windows ARM64 executable is cross-compiled on an x64 runner, so CI checks its imports but doesn't run it. There are no macOS or Safari artifacts.
 
