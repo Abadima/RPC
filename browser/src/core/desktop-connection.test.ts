@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { ChannelOpener } from "./channel";
-import { DesktopConnection, type ConnectionState } from "./desktop-connection";
+import { DesktopConnection, RETRY_DELAY_MS, type ConnectionState } from "./desktop-connection";
 import { PROTOCOL_VERSION } from "./desktop-protocol";
 import { createPresence } from "./presence";
 import {
@@ -228,7 +228,7 @@ describe("DesktopConnection failures", () => {
 });
 
 describe("DesktopConnection refusals and reconnecting", () => {
-  test("not allowed: stops retrying until a UI opens, then checks again", async () => {
+  test("not allowed: keeps checking, so Allow on Desktop takes effect by itself", async () => {
     const desktop = new FakeDesktop();
     desktop.rejectHello = "origin_not_allowed";
     const ws = fakeChannel(desktop);
@@ -236,11 +236,17 @@ describe("DesktopConnection refusals and reconnecting", () => {
     connection.send(createPresence(activity));
     await settle();
     expect(connection.getState().status).toBe("not_allowed");
-    timers.advance(120_000);
-    expect(ws.opened).toHaveLength(1);
+
+    const seen: string[] = [];
+    connection.onStateChange((state) => seen.push(state.status));
+    timers.advance(RETRY_DELAY_MS);
+    await settle();
+    expect(ws.opened).toHaveLength(2);
+    // Checking again doesn't flicker what the popup says.
+    expect(seen).not.toContain("connecting");
 
     desktop.rejectHello = null;
-    connection.acquire();
+    timers.advance(RETRY_DELAY_MS);
     await settle();
     expect(connection.getState().status).toBe("connected");
   });

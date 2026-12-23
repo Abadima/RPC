@@ -31,7 +31,8 @@ const PRESENCE_INTERVAL_MS = 250;
  * - `disconnected`: needed, but nothing answered (Desktop isn't running).
  *   Retrying every `RETRY_DELAY_MS`.
  * - `not_allowed`: Desktop answered, but this extension build isn't one it
- *   trusts; someone has to allow its origin on Desktop.
+ *   trusts; someone has to allow its origin on Desktop. Retrying too, so that
+ *   takes effect by itself (Desktop notifies once per origin).
  * - `incompatible`: Desktop is another major version or speaks another
  *   protocol. A Desktop that's merely older or newer stays `connected`, with
  *   `update` naming the side to update.
@@ -245,7 +246,7 @@ export class DesktopConnection implements DesktopLink {
     }
     this.#stopLinger();
     if (this.#session || this.#cancelRetry || this.#blocked) return;
-    this.#setState({ status: "connecting" });
+    if (this.#state.status !== "not_allowed") this.#setState({ status: "connecting" });
     this.#open();
   }
 
@@ -293,15 +294,15 @@ export class DesktopConnection implements DesktopLink {
         (message?.type === "reject" &&
           (message.reason === "origin_not_allowed" || message.reason === "unsupported_version"))
       ) {
-        // Retrying can't change this answer; wait until someone looks.
         this.#endSession();
-        this.#blocked = true;
-        this.#setState({
-          status:
-            message.type === "reject" && message.reason === "origin_not_allowed"
-              ? "not_allowed"
-              : "incompatible",
-        });
+        if (message.type === "reject" && message.reason === "origin_not_allowed") {
+          this.#setState({ status: "not_allowed" });
+          this.#scheduleRetry();
+        } else {
+          // Retrying can't change this answer; wait until someone looks.
+          this.#blocked = true;
+          this.#setState({ status: "incompatible" });
+        }
       } else {
         // Another reject, or something that isn't Desktop squatting the port.
         failed();
@@ -347,6 +348,10 @@ export class DesktopConnection implements DesktopLink {
 
   #retry(): void {
     this.#setState({ status: "disconnected" });
+    this.#scheduleRetry();
+  }
+
+  #scheduleRetry(): void {
     if (this.#halted() || !this.#wanted()) {
       this.#evaluate();
       return;
