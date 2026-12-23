@@ -232,7 +232,14 @@ mod tests {
         let first = claim_in(&dir).unwrap();
         assert!(claim_in(&dir).is_err());
         drop(first);
-        assert!(claim_in(&dir).is_ok());
+        // Another test's starting process holds the lock until its `exec`.
+        let relocked = (0..100).any(|_| {
+            claim_in(&dir).is_ok() || {
+                thread::sleep(Duration::from_millis(10));
+                false
+            }
+        });
+        assert!(relocked);
     }
 
     #[test]

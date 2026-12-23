@@ -16,6 +16,11 @@ use crate::adapters::discord::ipc::{Deliver, Incoming, READ_BUFFER, encode, read
 
 use super::user;
 
+#[cfg(all(target_os = "linux", feature = "flatpak"))]
+mod helper;
+#[cfg(all(target_os = "linux", feature = "flatpak"))]
+pub use helper::relay_stdio;
+
 /// A write to Discord that takes longer than this means it has stopped listening.
 const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -24,6 +29,8 @@ pub struct Endpoints {
     dirs: Vec<PathBuf>,
     /// This OS user: only its sockets, served by its processes, are used.
     uid: Option<u32>,
+    #[cfg(all(target_os = "linux", feature = "flatpak"))]
+    helper: Option<Vec<String>>,
 }
 
 /// Where Discord and its sandboxed packages put the socket, under each base
@@ -41,6 +48,8 @@ impl Endpoints {
         Self {
             dirs: candidate_dirs(|name| std::env::var_os(name)),
             uid: Some(user::current_uid()),
+            #[cfg(all(target_os = "linux", feature = "flatpak"))]
+            helper: Some(helper::command()),
         }
     }
 
@@ -49,6 +58,8 @@ impl Endpoints {
         Self {
             dirs: vec![dir],
             uid: None,
+            #[cfg(all(target_os = "linux", feature = "flatpak"))]
+            helper: None,
         }
     }
 }
@@ -107,6 +118,26 @@ impl Drop for Link {
 /// frame to `deliver`, then `Closed` once Discord goes away, so a restart is
 /// noticed at once.
 pub fn open(endpoints: &Endpoints, deliver: Deliver) -> io::Result<Link> {
+    #[cfg(not(all(target_os = "linux", feature = "flatpak")))]
+    let stream = connect(endpoints)?;
+    #[cfg(all(target_os = "linux", feature = "flatpak"))]
+    let stream = connect(endpoints).or_else(|err| match &endpoints.helper {
+        Some(command) => helper::open(command),
+        None => Err(err),
+    })?;
+    let mut reader = io::BufReader::with_capacity(READ_BUFFER, stream.try_clone()?);
+    std::thread::Builder::new()
+        .name("discord-ipc".into())
+        .spawn(move || {
+            while let Ok((op, body)) = read_frame(&mut reader) {
+                deliver(Incoming::Frame(op, body));
+            }
+            deliver(Incoming::Closed);
+        })?;
+    Ok(Link { stream })
+}
+
+fn connect(endpoints: &Endpoints) -> io::Result<UnixStream> {
     for dir in endpoints.dirs.iter().filter(|dir| dir.is_dir()) {
         for index in 0..10 {
             let path = dir.join(format!("discord-ipc-{index}"));
@@ -128,16 +159,7 @@ pub fn open(endpoints: &Endpoints, deliver: Deliver) -> io::Result<Link> {
             if stream.set_write_timeout(Some(WRITE_TIMEOUT)).is_err() {
                 continue;
             }
-            let mut reader = io::BufReader::with_capacity(READ_BUFFER, stream.try_clone()?);
-            std::thread::Builder::new()
-                .name("discord-ipc".into())
-                .spawn(move || {
-                    while let Ok((op, body)) = read_frame(&mut reader) {
-                        deliver(Incoming::Frame(op, body));
-                    }
-                    deliver(Incoming::Closed);
-                })?;
-            return Ok(Link { stream });
+            return Ok(stream);
         }
     }
     Err(io::ErrorKind::NotFound.into())

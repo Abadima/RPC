@@ -101,6 +101,11 @@ fn main() -> ExitCode {
         ["--install", "--autostart"] => install(true),
         #[cfg(target_os = "linux")]
         ["--uninstall"] => uninstall(),
+        #[cfg(all(target_os = "linux", feature = "flatpak"))]
+        ["--discord-relay"] => match platform::discord::relay_stdio() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(_) => ExitCode::FAILURE,
+        },
         ["--version" | "-V"] => {
             println!("Parousia-Desktop {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS

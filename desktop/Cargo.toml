@@ -12,6 +12,10 @@ serde_json = "1.0.157"
 # The WebSocket only: `link/http.rs` does the upgrade handshake.
 tungstenite = { version = "0.30.0", default-features = false }
 
+[features]
+# Set only for the Flatpak's binary.
+flatpak = []
+
 [dev-dependencies]
 # Tests connect with tungstenite's own client, which checks the handshake independently.
 tungstenite = "0.30.0"
