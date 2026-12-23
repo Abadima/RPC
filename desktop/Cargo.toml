@@ -7,8 +7,8 @@ license = "Apache-2.0"
 [dependencies]
 dirs = "7.0.0"
 httparse = "1.10.1"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 # The WebSocket only: `link/http.rs` does the upgrade handshake.
 tungstenite = { version = "0.30.0", default-features = false }
 
