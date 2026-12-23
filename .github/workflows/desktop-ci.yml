@@ -42,6 +42,11 @@ jobs:
       - name: Clippy
         run: cargo clippy --all-targets --locked -- -D warnings
 
+      - name: Test and Clippy the Flatpak build
+        run: |
+          cargo test --locked --features flatpak
+          cargo clippy --all-targets --locked --features flatpak -- -D warnings
+
       - name: Format check
         run: cargo fmt --check
 

@@ -176,6 +176,24 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      # The Flatpak's own build.
+      - name: Test and build for the Flatpak
+        run: |
+          CARGO_TARGET_DIR=target-test cargo test --locked --target ${{ matrix.target }} --features flatpak
+          RUSTC_BOOTSTRAP=1 cargo small --target ${{ matrix.target }} --features flatpak
+          mkdir -p ../flatpak-bin
+          cp "target/${{ matrix.target }}/release/Parousia-Desktop" "../flatpak-bin/$ASSET"
+          grep -qa -- --discord-relay "../flatpak-bin/$ASSET" || { echo "::error::it was built without the flatpak feature"; exit 1; }
+        working-directory: desktop
+
+      - name: Upload the Flatpak's binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: flatpak-binary-linux-${{ matrix.arch }}
+          path: flatpak-bin/${{ env.ASSET }}
+          if-no-files-found: error
+          retention-days: 7
+
       # What the binaries owe the crates inside them (the same for every
       # target, so one leg writes it).
       - name: Write the notices for its crates
@@ -195,7 +213,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # The Linux binaries as Flatpak bundles, both architectures on one runner since nothing here runs them.
+  # Both architectures on one runner, since nothing here runs them.
   flatpak:
     name: Flatpak
     needs: desktop-linux
@@ -208,7 +226,7 @@ jobs:
       - name: Download
         uses: actions/download-artifact@v8
         with:
-          pattern: asset-desktop-linux-*
+          pattern: flatpak-binary-linux-*
           merge-multiple: true
           path: bin
 
