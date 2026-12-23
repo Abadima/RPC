@@ -51,11 +51,11 @@ describe("the extension's version", () => {
     expect(firefox === release || firefox.startsWith(`${release}.`)).toBe(true);
   });
 
-  test("is the 1.3.0 release", async () => {
+  test("is the 1.4.0 release", async () => {
     // Bump this with the manifests and package.json when the next release is cut.
     // Desktop versions on its own (desktop/Cargo.toml); the tag is the extension's.
-    expect((await read("chromium.json")).version).toBe("1.3.0");
-    expect((await read("firefox.json")).version).toBe("1.3.0");
+    expect((await read("chromium.json")).version).toBe("1.4.0");
+    expect((await read("firefox.json")).version).toBe("1.4.0");
   });
 
   test("is the userscript's version too", async () => {
