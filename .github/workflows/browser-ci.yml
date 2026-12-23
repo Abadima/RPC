@@ -72,6 +72,10 @@ jobs:
         run: bun run firefox:verify
 
       - name: Audit dependencies
-        # Fails only on high and critical advisories. Low and moderate ones are reported
-        # but do not fail the build, since many have no fixed release yet.
-        run: bun audit --audit-level=high
+        # The ignored web-ext (dev only) advisories have no working fix yet.
+        run: |
+          ignore=()
+          if [[ $(date -u +%F) < 2026-12-30 ]]; then
+            ignore=(--ignore=GHSA-42h4-gpjh-8xhf --ignore=GHSA-67qx-9g9r-35qr --ignore=GHSA-wp8c-jm64-5g84)
+          fi
+          bun audit --audit-level=high "${ignore[@]}"
