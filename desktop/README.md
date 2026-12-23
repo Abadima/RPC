@@ -21,7 +21,7 @@ On Windows, `cargo test` runs against the real thing: named pipes (the control p
 
 Release builds come from the `Release` workflow, which runs when a `vX.Y.Z` tag is pushed to `main`. They're standalone, stripped, and size-optimized (`opt-level = "z"`, LTO, and a rebuilt standard library: `cargo small`, or `./build-small.sh` locally, which needs `rustup component add rust-src`), under 1 MB.
 
-- **Linux:** x86_64 and aarch64, built for `*-unknown-linux-musl`. A `.note.package` names the program and version (`readelf -n`, and `coredumpctl` after a crash). Each release also has the same binary as a Flatpak bundle (see Flatpak below).
+- **Linux:** x86_64 and aarch64, built for `*-unknown-linux-musl`. A `.note.package` names the program and version (`readelf -n`, and `coredumpctl` after a crash). Each release also has a Flatpak bundle (see Flatpak below).
 - **Windows:** x86_64 and aarch64, built with MSVC, with no console window. The C runtime comes from Windows, and `build.rs` adds version information, a manifest, and the icon. Not code-signed yet.
 - **macOS:** not available yet
 
@@ -115,7 +115,7 @@ On Linux, `Parousia-Desktop --install` adds Desktop to the app menu with its ico
 
 ### Flatpak
 
-Each release has `parousia-desktop-linux-x86_64.flatpak` and `parousia-desktop-linux-aarch64.flatpak`: the same static binary in a sandbox, `dev.abadima.Parousia` (its name in the app menu is Parousia Desktop). It isn't on Flathub, and it updates from its own repository, which the website serves:
+Each release has `parousia-desktop-linux-x86_64.flatpak` and `parousia-desktop-linux-aarch64.flatpak`: a static binary (built with `--features flatpak`) in a sandbox, `dev.abadima.Parousia` (its name in the app menu is Parousia Desktop). It isn't on Flathub, and it updates from its own repository, which the website serves:
 
 ```
 flatpak install --user https://parousia.abadima.dev/flatpak/dev.abadima.Parousia.flatpakref
@@ -129,6 +129,7 @@ The repository's commits and summary are signed, and Flatpak trusts only the key
 
 - **The network is shared**, since the extensions connect to `127.0.0.1:57179`. Another Desktop on the same port, Flatpak or not, makes this one say so as usual.
 - **Discord's socket:** a Flatpak Discord's folder under `$XDG_RUNTIME_DIR/app/` (stable and Canary), and `discord-ipc-0` for a native one. A Snap Discord, or a native one on another socket number, needs `flatpak override --user --filesystem=xdg-run/snap.discord dev.abadima.Parousia` (or the matching path).
+- **A native Discord that starts late or restarts** is reached through a second Desktop in a fresh sandbox (`flatpak-spawn`, no extra permission).
 - **The session bus:** talk to the tray host and the notification service, and own the tray's name (`org.kde.StatusNotifierItem-2-1`: the process id of the first process in any sandbox is 2).
 
 Things work differently inside it:

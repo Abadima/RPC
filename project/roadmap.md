@@ -16,7 +16,7 @@ This roadmap tracks remaining milestones. See `project/architecture.md` for arch
 - [ ] Windows: restart the real Discord app while Desktop shows an Activity (a restart is checked against real named pipes and a stand-in Discord, and `discord:verify` against the real app, but quitting the real app wasn't forced on a machine in use)
 - [ ] Windows: check the balloon notifications (a blocked extension, a second launch) by script; they're built, but Windows 11 shows them as toasts that UI Automation can't read reliably
 - [ ] Windows on ARM64: built and linted for `aarch64-pc-windows-msvc`, never run (no ARM device)
-- [ ] Flatpak, on real setups: a presence reaching a real Discord from the sandbox (Flatpak Discord, and a native one through `discord-ipc-0`), a real browser connecting to the sandboxed Desktop, the Start at login prompt on GNOME and other desktops, the Allow button in notifications, and `flatpak update` from the website's repository once 1.3.0 is published
+- [ ] Flatpak, on real setups: a presence reaching a real Discord from the sandbox (Flatpak Discord), the Start at login prompt on GNOME and other desktops, the Allow button in notifications, and `flatpak update` from the website's repository once 1.3.0 is published
 - [ ] AppImage: not planned while the Flatpak covers packaged Linux installs; revisit only if it falls short
 - [ ] macOS tray and OS-user connection checks
 - [ ] Start at login on macOS (a login item), and extension installation assistance (Windows and Linux have Start at login in the tray menu)
