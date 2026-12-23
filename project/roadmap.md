@@ -45,6 +45,7 @@ This roadmap tracks remaining milestones. See `project/architecture.md` for arch
 - [x] Chrome Web Store listing approved
 - [ ] Code-sign Windows binaries: apply to SignPath Foundation, and add the website's "Code signing policy" page it asks for
 - [ ] Add macOS builds
+- [ ] Replace the temporary `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS` in `browser/scripts/e2e/firefox.mjs`
 - [ ] Complete final security, privacy, permission, dependency, performance, and cross-platform compatibility audits
 
 ### Additional Platforms

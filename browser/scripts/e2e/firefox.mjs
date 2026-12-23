@@ -54,7 +54,12 @@ export async function launchFirefox({ profileDir, env, port = 9444 }) {
         "--remote-debugging-port",
         String(port),
       ],
-      { env, stdio: ["ignore", "pipe", "pipe"] },
+      {
+        // TODO: temporary. Firefox 163 won't let BiDi open moz-extension:// pages
+        // without this; replace it with a way that doesn't need system access.
+        env: { ...env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: "1" },
+        stdio: ["ignore", "pipe", "pipe"],
+      },
     ),
   );
   let output = "";
