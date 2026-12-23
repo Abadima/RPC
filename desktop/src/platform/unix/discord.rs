@@ -32,7 +32,7 @@ pub struct Endpoints {
     /// This OS user: only its sockets, served by its processes, are used.
     uid: Option<u32>,
     #[cfg(all(target_os = "linux", feature = "flatpak"))]
-    helper: Option<Vec<String>>,
+    helper: Option<helper::Helper>,
 }
 
 /// Where Discord and its sandboxed packages put the socket, under each base
@@ -51,7 +51,7 @@ impl Endpoints {
             dirs: candidate_dirs(|name| std::env::var_os(name)),
             uid: Some(user::current_uid()),
             #[cfg(all(target_os = "linux", feature = "flatpak"))]
-            helper: Some(helper::command()),
+            helper: Some(helper::Helper::new(helper::command())),
         }
     }
 
@@ -125,7 +125,7 @@ pub fn open(endpoints: &Endpoints, deliver: Deliver) -> io::Result<Link> {
     #[cfg(all(target_os = "linux", feature = "flatpak"))]
     // The sandbox's own reason is kept: the helper's failure says nothing more.
     let stream = connect(endpoints).or_else(|err| match &endpoints.helper {
-        Some(command) => helper::open(command).map_err(|_| err),
+        Some(helper) => helper::open(helper).map_err(|_| err),
         None => Err(err),
     })?;
     let mut reader = io::BufReader::with_capacity(READ_BUFFER, stream.try_clone()?);

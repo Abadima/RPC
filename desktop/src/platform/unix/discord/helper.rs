@@ -6,14 +6,33 @@ use std::io::{self, Read, Write};
 use std::os::fd::{AsFd, OwnedFd};
 use std::os::unix::net::UnixStream;
 use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::{Endpoints, WRITE_TIMEOUT, connect};
 
 /// Sent by the helper once it has reached Discord.
 const READY: u8 = 1;
 const WAIT: Duration = Duration::from_secs(5);
+/// Every Activity change retries the connection at once, and a sandbox costs far
+/// more to start than looking for a socket does.
+const BETWEEN_STARTS: Duration = Duration::from_secs(10);
+
+#[derive(Debug, Clone)]
+pub struct Helper {
+    command: Vec<String>,
+    started: Arc<Mutex<Option<Instant>>>,
+}
+
+impl Helper {
+    pub fn new(command: Vec<String>) -> Self {
+        Self {
+            command,
+            started: Arc::default(),
+        }
+    }
+}
 
 pub fn command() -> Vec<String> {
     // `--watch-bus` ends the helper if Desktop dies.
@@ -27,10 +46,20 @@ pub fn command() -> Vec<String> {
     .to_vec()
 }
 
-pub fn open(command: &[String]) -> io::Result<UnixStream> {
-    let [program, args @ ..] = command else {
+pub fn open(helper: &Helper) -> io::Result<UnixStream> {
+    let [program, args @ ..] = helper.command.as_slice() else {
         return Err(io::ErrorKind::NotFound.into());
     };
+    {
+        let mut started = helper
+            .started
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if started.is_some_and(|at| at.elapsed() < BETWEEN_STARTS) {
+            return Err(io::ErrorKind::NotFound.into());
+        }
+        *started = Some(Instant::now());
+    }
     let (mut ours, theirs) = UnixStream::pair()?;
     // Dropping the `Command` closes our copies of `theirs`, so the helper's exit
     // ends the stream.
@@ -97,7 +126,7 @@ mod tests {
 
     fn shell(script: &str) -> Endpoints {
         let mut endpoints = Endpoints::at(PathBuf::from("/nonexistent"));
-        endpoints.helper = Some(["sh", "-c", script].map(String::from).to_vec());
+        endpoints.helper = Some(Helper::new(["sh", "-c", script].map(String::from).to_vec()));
         endpoints
     }
 
@@ -126,6 +155,18 @@ mod tests {
                 "{script}"
             );
         }
+    }
+
+    #[test]
+    fn a_new_sandbox_is_not_started_for_every_retry() {
+        let dir = crate::app::config::tests::temp_dir("discord-helper-pace");
+        let log = dir.join("starts");
+        let endpoints = shell(&format!("echo x >> '{}'; exit 1", log.display()));
+        for _ in 0..3 {
+            assert!(super::super::open(&endpoints, Box::new(|_| {})).is_err());
+        }
+        assert_eq!(std::fs::read_to_string(&log).unwrap(), "x\n");
+        std::fs::remove_dir_all(dir).ok();
     }
 
     #[test]
