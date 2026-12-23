@@ -25,7 +25,7 @@ This roadmap tracks remaining milestones. See `project/architecture.md` for arch
 ### Compatibility
 
 - [x] Integrate MAL-Sync presence if practical (asks MAL-Sync for the shared tab's presence; see `project/compatibility.md`)
-- [ ] Check MAL-Sync support on real anime sites: `malsync:real` runs the real MAL-Sync and Discord-RPC-Extension in Chromium and Firefox on a served page MAL-Sync shows as a Local entry, but not a series it found on MyAnimeList (cover, button) or a playing video (progress, pause)
+- [x] Check MAL-Sync support on real anime sites (confirmed working)
 - [ ] Optional PWA ↔ extension bridge. Deferred: it would make a remote origin the root of trust for reading what you're doing (a compromised site or deploy could read and send it anywhere, which Parousia otherwise never allows), needs a new always-on permission in Firefox, and the extension's own dashboard already opens full screen offline. See `project/threat-model.md`, Remote PWA bridge.
 - [ ] Revisit Firefox `data_collection_permissions` when the compatibility backend is activated
 
@@ -44,7 +44,7 @@ This roadmap tracks remaining milestones. See `project/architecture.md` for arch
 - [x] Firefox listing approved on AMO
 - [x] Chrome Web Store listing approved
 - [ ] Code-sign Windows binaries: apply to SignPath Foundation, and add the website's "Code signing policy" page it asks for
-- [ ] Add macOS builds
+- [ ] Add macOS builds (on hold indefinitely, with the other macOS items: no Mac to test on)
 - [ ] Replace the temporary `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS` in `browser/scripts/e2e/firefox.mjs`
 - [ ] Complete final security, privacy, permission, dependency, performance, and cross-platform compatibility audits
 
