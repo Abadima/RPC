@@ -2,6 +2,11 @@
 
 ## V1.4.0 - IN DEVELOPMENT
 
+### ✨ New Features
+
+- **Allow Takes Effect by Itself:** After you press Allow on Desktop, a refused extension (a new Firefox install, for one) connects within 10 seconds, without opening its popup.
+- **Discord Help:** When Discord can't be reached, Settings > Platforms says what to try, and the tray names the cause when Desktop can tell (another user's Discord, or permission denied).
+
 ### 🛡️ Stability & Privacy
 
 - **Flatpak and Native Discord:** The Flatpak now reconnects to a `.deb` or archive Discord that starts late or restarts.
