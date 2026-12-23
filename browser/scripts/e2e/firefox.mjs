@@ -55,8 +55,8 @@ export async function launchFirefox({ profileDir, env, port = 9444 }) {
         String(port),
       ],
       {
-        // TODO: temporary. Firefox 163 won't let BiDi open moz-extension:// pages
-        // without this; replace it with a way that doesn't need system access.
+        // Firefox 163 won't let BiDi open or script extension pages without this,
+        // by design (bugzilla 2048451).
         env: { ...env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: "1" },
         stdio: ["ignore", "pipe", "pipe"],
       },
