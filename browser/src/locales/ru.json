@@ -195,6 +195,7 @@
   "Ready": "Готово",
   "Connecting…": "Подключение…",
   "Not running": "Не запущено",
+  "Open the Discord app; Discord in a browser can't show your activity.": "Откройте приложение Discord: Discord в браузере не может показывать вашу активность.",
   "Refused: {error}": "Отклонено: {error}",
   "Refused": "Отказ",
   "Connected, v{version}": "Подключено, версия {version}",

@@ -195,6 +195,7 @@
   "Ready": "Έτοιμο",
   "Connecting…": "Σύνδεση…",
   "Not running": "Δεν τρέχει",
+  "Open the Discord app; Discord in a browser can't show your activity.": "Ανοίξτε την εφαρμογή Discord· το Discord σε πρόγραμμα περιήγησης δεν μπορεί να εμφανίσει τη δραστηριότητά σας.",
   "Refused: {error}": "Απορρίφθηκε: {error}",
   "Refused": "Απορρίφθηκε",
   "Connected, v{version}": "Συνδεδεμένο, v{version}",

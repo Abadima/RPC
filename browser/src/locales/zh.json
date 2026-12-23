@@ -195,6 +195,7 @@
   "Ready": "就绪",
   "Connecting…": "连接中…",
   "Not running": "未运行",
+  "Open the Discord app; Discord in a browser can't show your activity.": "请打开 Discord 应用；浏览器中的 Discord 无法显示你的活动状态。",
   "Refused: {error}": "已拒绝：{error}",
   "Refused": "已拒绝",
   "Connected, v{version}": "已连接，v{version}",

@@ -195,6 +195,7 @@
   "Ready": "Klaar",
   "Connecting…": "Verbinden…",
   "Not running": "Draait niet",
+  "Open the Discord app; Discord in a browser can't show your activity.": "Open de Discord-app; Discord in een browser kan je activiteit niet tonen.",
   "Refused: {error}": "Geweigerd: {error}",
   "Refused": "Geweigerd",
   "Connected, v{version}": "Verbonden, v{version}",

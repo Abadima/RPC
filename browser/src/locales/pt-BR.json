@@ -195,6 +195,7 @@
   "Ready": "Pronto",
   "Connecting…": "Conectando…",
   "Not running": "Não está em execução",
+  "Open the Discord app; Discord in a browser can't show your activity.": "Abra o app do Discord; o Discord no navegador não pode mostrar sua atividade.",
   "Refused: {error}": "Recusado: {error}",
   "Refused": "Recusado",
   "Connected, v{version}": "Conectado, v{version}",

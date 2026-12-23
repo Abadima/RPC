@@ -195,6 +195,7 @@
   "Ready": "準備完了",
   "Connecting…": "接続中…",
   "Not running": "未起動",
+  "Open the Discord app; Discord in a browser can't show your activity.": "Discordアプリを開いてください。ブラウザ版のDiscordではアクティビティを表示できません。",
   "Refused: {error}": "拒否：{error}",
   "Refused": "拒否",
   "Connected, v{version}": "接続済み（v{version}）",

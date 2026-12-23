@@ -7,6 +7,7 @@ import {
   connectionBadge,
   connectionHelp,
   connectionStatusLabel,
+  desktopPlatformHint,
   desktopPlatformLabel,
   discordBridgeLabel,
   showsDiscordBridge,
@@ -176,5 +177,14 @@ describe("Parousia Desktop's platforms", () => {
     expect(desktopPlatformLabel(report("refused", null, "Invalid Client ID"), "discord")).toBe(
       "Refused: Invalid Client ID",
     );
+    expect(desktopPlatformHint(report("not_running"), "discord")).toBe(
+      "Open the Discord app; Discord in a browser can't show your activity.",
+    );
+    expect(desktopPlatformHint(report("not_running", null, "permission denied"), "discord")).toBe(
+      "permission denied",
+    );
+    expect(desktopPlatformHint(report("connected"), "discord")).toBeNull();
+    expect(desktopPlatformHint(report("not_running"), "stoat")).toBeNull();
+    expect(desktopPlatformHint(null, "discord")).toBeNull();
   });
 });

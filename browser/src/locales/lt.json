@@ -195,6 +195,7 @@
   "Ready": "Paruošta",
   "Connecting…": "Jungiamasi…",
   "Not running": "Neveikia",
+  "Open the Discord app; Discord in a browser can't show your activity.": "Atverkite „Discord“ programą; naršyklėje veikiantis „Discord“ negali rodyti jūsų veiklos.",
   "Refused: {error}": "Atmesta: {error}",
   "Refused": "Atmesta",
   "Connected, v{version}": "Prisijungta, v{version}",

@@ -177,6 +177,16 @@ export function desktopPlatformLabel(
 }
 
 /**
+ * What to try when `platform` can't be reached: Desktop's reason if it gave
+ * one, otherwise the usual cause for Discord.
+ */
+export function desktopPlatformHint(report: DesktopReport | null, platform: string): string | null {
+  const adapter = report?.platforms.find((p) => p.platform === platform);
+  if (adapter?.state !== "not_running" || platform !== "discord") return null;
+  return adapter.error ?? t("Open the Discord app; Discord in a browser can't show your activity.");
+}
+
+/**
  * Whether Overview mentions Discord-RPC-Extension's app. Once Parousia Desktop
  * is connected it shows Discord itself and the app stands down, so "Looking for
  * it…" would only be noise there. Settings > Platforms is where the app's

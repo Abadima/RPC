@@ -195,6 +195,7 @@
   "Ready": "Hazır",
   "Connecting…": "Bağlanılıyor…",
   "Not running": "Çalışmıyor",
+  "Open the Discord app; Discord in a browser can't show your activity.": "Discord uygulamasını aç; tarayıcıdaki Discord etkinliğini gösteremez.",
   "Refused: {error}": "Reddedildi: {error}",
   "Refused": "Reddedildi",
   "Connected, v{version}": "Bağlı, v{version}",

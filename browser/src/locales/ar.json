@@ -195,6 +195,7 @@
   "Ready": "جاهز",
   "Connecting…": "جارٍ الاتصال…",
   "Not running": "غير مشغّل",
+  "Open the Discord app; Discord in a browser can't show your activity.": "افتح تطبيق Discord؛ لا يمكن لـ Discord في المتصفح عرض نشاطك.",
   "Refused: {error}": "مرفوض: {error}",
   "Refused": "مرفوض",
   "Connected, v{version}": "متصل، الإصدار {version}",

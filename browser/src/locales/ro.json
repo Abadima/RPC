@@ -195,6 +195,7 @@
   "Ready": "Pregătit",
   "Connecting…": "Se conectează…",
   "Not running": "Nu rulează",
+  "Open the Discord app; Discord in a browser can't show your activity.": "Deschide aplicația Discord; Discord din browser nu îți poate afișa activitatea.",
   "Refused: {error}": "Refuzat: {error}",
   "Refused": "Refuzat",
   "Connected, v{version}": "Conectat, v{version}",

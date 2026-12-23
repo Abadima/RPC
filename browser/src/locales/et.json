@@ -195,6 +195,7 @@
   "Ready": "Valmis",
   "Connecting…": "Ühendamine…",
   "Not running": "Ei tööta",
+  "Open the Discord app; Discord in a browser can't show your activity.": "Ava Discordi rakendus; brauseris olev Discord ei saa sinu tegevust näidata.",
   "Refused: {error}": "Keelduti: {error}",
   "Refused": "Keelduti",
   "Connected, v{version}": "Ühendatud, v{version}",

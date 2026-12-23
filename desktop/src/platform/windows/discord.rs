@@ -65,12 +65,21 @@ impl Drop for Link {
 /// frame to `deliver`, then `Closed` once Discord goes away, so a restart is
 /// noticed at once.
 pub fn open(endpoints: &Endpoints, deliver: Deliver) -> io::Result<Link> {
+    // Why a pipe that's there couldn't be used, so the tray can say so.
+    let mut blocked = None;
     for index in 0..10 {
-        let Ok(pipe) = pipe::open_client(&format!("{}{index}", endpoints.prefix)) else {
-            continue;
+        let pipe = match pipe::open_client(&format!("{}{index}", endpoints.prefix)) {
+            Ok(pipe) => pipe,
+            Err(err) => {
+                if err.kind() == io::ErrorKind::PermissionDenied {
+                    blocked = Some("permission denied");
+                }
+                continue;
+            }
         };
         // Only this user's Discord: nothing is sent to anything else.
         if !pipe.server_process_id().is_some_and(is_this_user) {
+            blocked = Some("running as another user");
             continue;
         }
         let pipe = Arc::new(pipe);
@@ -86,5 +95,8 @@ pub fn open(endpoints: &Endpoints, deliver: Deliver) -> io::Result<Link> {
             })?;
         return Ok(Link { pipe });
     }
-    Err(io::ErrorKind::NotFound.into())
+    Err(blocked.map_or_else(
+        || io::ErrorKind::NotFound.into(),
+        |reason| io::Error::new(io::ErrorKind::PermissionDenied, reason),
+    ))
 }

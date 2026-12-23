@@ -195,6 +195,7 @@
   "Ready": "Klar",
   "Connecting…": "Ansluter…",
   "Not running": "Körs inte",
+  "Open the Discord app; Discord in a browser can't show your activity.": "Öppna Discord-appen; Discord i en webbläsare kan inte visa din aktivitet.",
   "Refused: {error}": "Nekades: {error}",
   "Refused": "Nekad",
   "Connected, v{version}": "Ansluten, v{version}",

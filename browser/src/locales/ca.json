@@ -195,6 +195,7 @@
   "Ready": "A punt",
   "Connecting…": "Connectant…",
   "Not running": "No s’està executant",
+  "Open the Discord app; Discord in a browser can't show your activity.": "Obre l'aplicació de Discord; el Discord del navegador no pot mostrar la teva activitat.",
   "Refused: {error}": "Rebutjat: {error}",
   "Refused": "Rebutjat",
   "Connected, v{version}": "Connectat, v{version}",

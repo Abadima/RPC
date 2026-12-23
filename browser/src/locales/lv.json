@@ -195,6 +195,7 @@
   "Ready": "Gatavs",
   "Connecting…": "Savienojas…",
   "Not running": "Nedarbojas",
+  "Open the Discord app; Discord in a browser can't show your activity.": "Atveriet Discord lietotni; Discord pārlūkā nevar parādīt jūsu aktivitāti.",
   "Refused: {error}": "Atteikts: {error}",
   "Refused": "Atteikts",
   "Connected, v{version}": "Savienots, v{version}",

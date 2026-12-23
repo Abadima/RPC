@@ -195,6 +195,7 @@
   "Ready": "Pripravljeno",
   "Connecting…": "Povezovanje…",
   "Not running": "Ne deluje",
+  "Open the Discord app; Discord in a browser can't show your activity.": "Odprite aplikacijo Discord; Discord v brskalniku ne more prikazati vaše dejavnosti.",
   "Refused: {error}": "Zavrnjeno: {error}",
   "Refused": "Zavrnjeno",
   "Connected, v{version}": "Povezano, v{version}",

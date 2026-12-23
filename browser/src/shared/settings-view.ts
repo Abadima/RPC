@@ -19,7 +19,7 @@ import { PAGE_DATA_KINDS, type PageDataKind } from "../core/activity";
 import type { DesktopReport, DesktopSetting } from "../core/desktop-protocol";
 import { LANGUAGE_NAMES, PACKAGED, msg, t, type LanguagePreference } from "../core/i18n";
 import type { BridgeState } from "../core/ui-port";
-import { desktopPlatformLabel, discordBridgeLabel } from "./connection-status";
+import { desktopPlatformHint, desktopPlatformLabel, discordBridgeLabel } from "./connection-status";
 import {
   DEFAULT_PREFERENCES,
   PLATFORM_IDS,
@@ -578,7 +578,9 @@ function platformsPage(actions: SettingsActions): SettingsPageView {
       for (const [id, status] of statuses) {
         const label = preferences.platforms[id] ? desktopPlatformLabel(report, id) : null;
         status.hidden = label === null;
-        status.textContent = label ? t("Parousia Desktop: {status}", { status: label }) : "";
+        const text = label ? t("Parousia Desktop: {status}", { status: label }) : "";
+        const hint = label ? desktopPlatformHint(report, id) : null;
+        status.textContent = hint ? `${text}. ${hint}` : text;
         const showing = report?.platforms.some((p) => p.platform === id && p.state === "showing");
         status.dataset.tone = showing ? "good" : "idle";
       }

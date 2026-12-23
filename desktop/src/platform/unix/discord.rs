@@ -21,6 +21,8 @@ mod helper;
 #[cfg(all(target_os = "linux", feature = "flatpak"))]
 pub use helper::relay_stdio;
 
+const OTHER_USER: &str = "running as another user";
+
 /// A write to Discord that takes longer than this means it has stopped listening.
 const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -121,8 +123,9 @@ pub fn open(endpoints: &Endpoints, deliver: Deliver) -> io::Result<Link> {
     #[cfg(not(all(target_os = "linux", feature = "flatpak")))]
     let stream = connect(endpoints)?;
     #[cfg(all(target_os = "linux", feature = "flatpak"))]
+    // The sandbox's own reason is kept: the helper's failure says nothing more.
     let stream = connect(endpoints).or_else(|err| match &endpoints.helper {
-        Some(command) => helper::open(command),
+        Some(command) => helper::open(command).map_err(|_| err),
         None => Err(err),
     })?;
     let mut reader = io::BufReader::with_capacity(READ_BUFFER, stream.try_clone()?);
@@ -137,23 +140,37 @@ pub fn open(endpoints: &Endpoints, deliver: Deliver) -> io::Result<Link> {
     Ok(Link { stream })
 }
 
+/// Fails with `PermissionDenied` and the reason when a socket is there but
+/// can't be used, so the tray can say more than "not running".
 fn connect(endpoints: &Endpoints) -> io::Result<UnixStream> {
+    let mut blocked = None;
     for dir in endpoints.dirs.iter().filter(|dir| dir.is_dir()) {
         for index in 0..10 {
             let path = dir.join(format!("discord-ipc-{index}"));
-            let ours = std::fs::metadata(&path).is_ok_and(|meta| {
-                meta.file_type().is_socket() && endpoints.uid.is_none_or(|uid| meta.uid() == uid)
-            });
-            if !ours {
+            let Ok(meta) = std::fs::metadata(&path) else {
+                continue;
+            };
+            if !meta.file_type().is_socket() {
                 continue;
             }
-            let Ok(stream) = UnixStream::connect(&path) else {
+            if endpoints.uid.is_some_and(|uid| meta.uid() != uid) {
+                blocked = Some(OTHER_USER);
                 continue;
+            }
+            let stream = match UnixStream::connect(&path) {
+                Ok(stream) => stream,
+                Err(err) => {
+                    if err.kind() == io::ErrorKind::PermissionDenied {
+                        blocked = Some("permission denied");
+                    }
+                    continue;
+                }
             };
             if endpoints
                 .uid
                 .is_some_and(|uid| !user::peer_is(&stream, uid))
             {
+                blocked = Some(OTHER_USER);
                 continue;
             }
             if stream.set_write_timeout(Some(WRITE_TIMEOUT)).is_err() {
@@ -162,12 +179,28 @@ fn connect(endpoints: &Endpoints) -> io::Result<UnixStream> {
             return Ok(stream);
         }
     }
-    Err(io::ErrorKind::NotFound.into())
+    Err(blocked.map_or_else(
+        || io::ErrorKind::NotFound.into(),
+        |reason| io::Error::new(io::ErrorKind::PermissionDenied, reason),
+    ))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn says_when_the_only_socket_belongs_to_another_user() {
+        let dir = std::env::temp_dir().join(format!("parousia-other-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let _listener = std::os::unix::net::UnixListener::bind(dir.join("discord-ipc-0")).unwrap();
+        let mut endpoints = Endpoints::at(dir.clone());
+        endpoints.uid = Some(user::current_uid() + 1);
+        let err = connect(&endpoints).unwrap_err();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
+        assert_eq!(err.to_string(), "running as another user");
+    }
 
     #[test]
     fn looks_in_every_base_directory_and_in_flatpak_and_snap_ones() {
@@ -215,7 +248,7 @@ mod tests {
         endpoints.uid = Some(me.wrapping_add(1));
         assert_eq!(
             open(&endpoints, deliver()).err().map(|e| e.kind()),
-            Some(io::ErrorKind::NotFound)
+            Some(io::ErrorKind::PermissionDenied)
         );
         std::fs::remove_dir_all(dir).ok();
     }

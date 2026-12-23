@@ -483,7 +483,12 @@ impl Worker {
                     deadline: now + self.timing.handshake,
                 });
             }
-            Err(_) => self.retry_later(now, AdapterState::NotRunning, None),
+            Err(err) => {
+                let reason = (err.kind() == std::io::ErrorKind::PermissionDenied)
+                    .then(|| err.get_ref().map(ToString::to_string))
+                    .map(|reason| reason.unwrap_or_else(|| "permission denied".into()));
+                self.retry_later(now, AdapterState::NotRunning, reason);
+            }
         }
     }
 

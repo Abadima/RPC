@@ -195,6 +195,7 @@
   "Ready": "Tayari",
   "Connecting…": "Inaunganisha…",
   "Not running": "Haifanyi kazi",
+  "Open the Discord app; Discord in a browser can't show your activity.": "Fungua programu ya Discord; Discord kwenye kivinjari haiwezi kuonyesha shughuli yako.",
   "Refused: {error}": "Imekataliwa: {error}",
   "Refused": "Imekataliwa",
   "Connected, v{version}": "Imeunganishwa, v{version}",

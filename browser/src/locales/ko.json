@@ -195,6 +195,7 @@
   "Ready": "준비됨",
   "Connecting…": "연결 중…",
   "Not running": "실행 중 아님",
+  "Open the Discord app; Discord in a browser can't show your activity.": "Discord 앱을 여세요. 브라우저의 Discord는 활동을 표시할 수 없습니다.",
   "Refused: {error}": "거부됨: {error}",
   "Refused": "거부됨",
   "Connected, v{version}": "연결됨, v{version}",
