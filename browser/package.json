@@ -38,7 +38,7 @@
   },
   "devDependencies": {
     "@fortawesome/free-solid-svg-icons": "^7.3.1",
-    "@types/bun": "^1.4.5",
+    "@types/bun": "^1.5.0",
     "@types/chrome": "^0.3.9",
     "oxfmt": "^0.81.0",
     "oxlint": "^1.96.0",
